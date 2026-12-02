@@ -46,7 +46,7 @@ describe('game', () => {
 
   it('the rivals follow the player\'s age', () => {
     expect(new URLSearchParams(gameUrl('omer', 'עומר', false, 'tot').split('#')[1]).get('level')).toBe('tot');
-    expect(script).toMatch(/const SKILL = \{ tot: [\d.]+, kid: 1, parent: [\d.]+ \}/);
+    expect(script).toMatch(/const BASE_SKILL = \{ tot: [\d.]+, kid: 1, parent: [\d.]+ \}/);
   });
 
   it('the rivals\' level follows the player: up on a win, down a smaller step on a loss, kept in the save', () => {
