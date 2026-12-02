@@ -427,6 +427,30 @@
     font-size: 14px;
   }
 
+  .game-toast {
+    position: fixed;
+    top: 120px;
+    left: 50%;
+    transform: translate(-50%, -12px);
+    z-index: 30;
+    padding: 10px 16px;
+    border-radius: 999px;
+    background: #fef3c7;
+    color: #78350f;
+    font-weight: 900;
+    font-size: 16px;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.18);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    white-space: nowrap;
+  }
+
+  .game-toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
   .end-level {
     margin: -4px 0 10px;
     font-weight: 800;
@@ -467,6 +491,7 @@
 <canvas id="gameCanvas"></canvas>
 
 <!-- HUD בזמן משחק -->
+<div id="gameToast" class="game-toast" role="status"></div>
 <div id="hud">
   <div class="hud-top-right">
     <div class="hud-pill">🗺️ <span id="hudArea">0.0%</span></div>
@@ -1285,6 +1310,9 @@
   function startNewMatch() {
     pickTheme();
     applySkill();
+    lastStanding = null;
+    showCountdown(null);
+    levelAtStart = skillLevel();
     clearFlyingTokens();
     ownerGrid.fill(0);
     ownerCounts = [];
@@ -1570,9 +1598,6 @@
     // The killer takes the loser's land. With no killer, the land becomes empty.
     // The end screen shows the land held just before the loss, so it is saved before the land moves.
     victim.finalPct = (countTerritoryFor(victim.id) / TOTAL_ISLAND_CELLS) * 100;
-    // Had the biggest land on the island when it ended: counts as a win for the rivals' level.
-    const mine = ownerCounts[victim.num] || 0;
-    victim.wasTop = mine > 0 && entities.every(e => e === victim || !e.alive || (ownerCounts[e.num] || 0) < mine);
     const hasKiller = killer && killer.alive && killer !== victim;
     const stolenCount = transferAll(victim.num, hasKiller ? killer.num : 0);
 
@@ -1645,6 +1670,17 @@
   applySkill();
   /** The rivals' level as the player sees it: 1 at the easiest, 6 for a child starting out. */
   const skillLevel = () => Math.round((save.skill - SKILL_MIN) * 10) + 1;
+  let levelAtStart = 1;
+
+  const LAST_STANDING_SEC = 10;
+  let lastStanding = null;
+  /** The countdown while the player is the last one left; null hides it. */
+  function showCountdown(sec) {
+    const el = document.getElementById('gameToast');
+    if (sec === null) { el.classList.remove('show'); return; }
+    el.textContent = `⏳ ${Math.max(0, Math.ceil(sec))} · לבד באי! כבשו עוד שטח`;
+    el.classList.add('show');
+  }
 
   /** Nearest point of a trail to (x, y), sampled; Infinity without a trail. */
   function nearestTrail(owner, x, y, step = 3) {
@@ -1918,29 +1954,29 @@
     }
   }
 
-  function finishMatch(isWin, reasonText) {
+  /** isWin: the whole map, or the last one left when the countdown ran out. full: the whole map (the 100% bonus). */
+  function finishMatch(isWin, reasonText, full = isWin) {
     if (gameState === 'ENDED') return;
     gameState = 'ENDED';
+    showCountdown(null);
 
     const player = entities.find(e => e.isPlayer);
     const pct = player && !player.alive && player.finalPct !== undefined ? player.finalPct : getAreaPct('player');
 
-    // The rivals' level follows the result.
-    const won = isWin || !!(player && player.wasTop);
-    const levelBefore = skillLevel();
-    save.skill = Math.max(SKILL_MIN, Math.min(SKILL_MAX, save.skill + (won ? SKILL_UP : -SKILL_DOWN)));
+    // The rivals' level: a win raises it, a loss lowers it a smaller step.
+    save.skill = Math.max(SKILL_MIN, Math.min(SKILL_MAX, save.skill + (isWin ? SKILL_UP : -SKILL_DOWN)));
     const levelAfter = skillLevel();
-    document.getElementById('endLevel').textContent = levelAfter > levelBefore
+    document.getElementById('endLevel').textContent = levelAfter > levelAtStart
       ? `היריבים עולים לרמה ${levelAfter}`
-      : levelAfter < levelBefore ? `היריבים יורדים לרמה ${levelAfter}` : `רמת היריבים: ${levelAfter}`;
+      : levelAfter < levelAtStart ? `היריבים יורדים לרמה ${levelAfter}` : `רמת היריבים: ${levelAfter}`;
     const kills = player ? player.kills : 0;
     // Collected during play, then the end converts: land -> stars (1 per 1%), each kill -> 2 gems, a win adds a bonus.
     const runStars = player ? player.runStars : 0;
     const runGems = player ? player.runGems : 0;
     const landStars = starsForLand(pct);
     const killGems = kills * GEMS_PER_KILL;
-    const winStars = isWin ? WIN_STARS : 0;
-    const winGems = isWin ? 6 : 0;
+    const winStars = full ? WIN_STARS : 0;
+    const winGems = full ? 6 : 0;
     const earnedStars = runStars + landStars + winStars;
     const earnedGems = runGems + killGems + winGems;
 
@@ -1949,10 +1985,10 @@
     persistSave();
 
     document.getElementById('hud').classList.remove('active');
-    document.getElementById('endTitle').textContent = isWin ? 'ניצחון מוחץ — 100% כיבוש!' : 'הסיבוב הסתיים';
+    document.getElementById('endTitle').textContent = full ? 'ניצחון מוחץ — 100% כיבוש!' : isWin ? 'ניצחון!' : 'הסיבוב הסתיים';
     document.getElementById('endReason').textContent = reasonText;
 
-    if (isWin && !FREE) changeHearts(1);
+    if (full && !FREE) changeHearts(1);
     document.getElementById('reviveBtn').style.display = !isWin && (FREE || heartsLeft() > 0) ? '' : 'none';
     setActiveScreen('endScreen');
     animateEndCounters({ pct, kills, runStars: runStars + winStars, runGems: runGems + winGems });
@@ -3286,6 +3322,22 @@
         const playerPct = getAreaPct('player');
         const cfg = getProgressiveRespawnConfig(playerPct, matchTime);
         const aliveBots = entities.filter(e => !e.isPlayer && e.alive).length;
+        const player0 = entities.find(e => e.isPlayer);
+
+        // Last one on the island: a countdown to grab more land. A rival coming back cancels it; when it runs
+        // out, the match is won (without the 100% bonus, which is only for the whole map).
+        if (aliveBots === 0 && player0 && player0.alive) {
+          lastStanding = lastStanding === null ? LAST_STANDING_SEC : lastStanding - dt;
+          showCountdown(lastStanding);
+          if (lastStanding <= 0) {
+            lastStanding = null;
+            showCountdown(null);
+            finishMatch(true, 'נשארת אחרון באי עד סוף הזמן!', false);
+          }
+        } else if (lastStanding !== null) {
+          lastStanding = null;
+          showCountdown(null);
+        }
 
         if (aliveBots < cfg.targetAliveBots) {
           respawnTimer += dt;

@@ -49,11 +49,16 @@ describe('game', () => {
     expect(script).toMatch(/const BASE_SKILL = \{ tot: [\d.]+, kid: 1, parent: [\d.]+ \}/);
   });
 
-  it('the rivals\' level follows the player: up on a win, down a smaller step on a loss, kept in the save', () => {
-    expect(script).toMatch(/save\.skill = Math\.max\(SKILL_MIN, Math\.min\(SKILL_MAX, save\.skill \+ \(won \? SKILL_UP : -SKILL_DOWN\)\)\)/);
+  it('the rivals\' level follows the player: up on a win, down a smaller step on a loss', () => {
     const up = Number(script.match(/SKILL_UP = ([\d.]+)/)![1]), down = Number(script.match(/SKILL_DOWN = ([\d.]+)/)![1]);
     expect(up).toBeGreaterThan(down);
-    expect(script).toMatch(/const won = isWin \|\| !!\(player && player\.wasTop\)/);
+    expect(script).toMatch(/save\.skill = Math\.max\(SKILL_MIN, Math\.min\(SKILL_MAX, save\.skill \+ \(isWin \? SKILL_UP : -SKILL_DOWN\)\)\)/);
+  });
+
+  it('the last one left wins when the countdown ends, without the 100% bonus', () => {
+    expect(script).toMatch(/aliveBots === 0 && player0 && player0\.alive/);
+    expect(script).toContain("finishMatch(true, 'נשארת אחרון באי עד סוף הזמן!', false)");
+    expect(script).toMatch(/const winStars = full \? WIN_STARS : 0;/);
   });
 
   it('the game script parses', () => {
