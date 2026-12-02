@@ -2,11 +2,13 @@
 // The game saves under the current user's keys (game.paperio, hearts), so each player has their own progress and it syncs.
 // Parents play without hearts.
 import { useEffect } from 'react';
-import { IS_PARENT, USER_ID, USER_NAME } from './course';
+import { IS_PARENT, ROLE, USER_ID, USER_NAME } from './course';
 import { pushProgress } from './progressSync';
 
-export const gameUrl = (user: string | null, name: string, free = false) => {
+export const gameUrl = (user: string | null, name: string, free = false, level?: string) => {
   const q = new URLSearchParams();
+  // The rivals' sharpness follows the player's age (tot / kid / parent).
+  if (level) q.set('level', level);
   if (user) q.set('user', user);
   if (name) q.set('name', name);
   if (free) q.set('free', '1');
@@ -31,5 +33,5 @@ export function GameScreen({ onClose }: { onClose: () => void }) {
     window.addEventListener('message', onMsg);
     return () => window.removeEventListener('message', onMsg);
   }, [onClose]);
-  return <iframe className="wf-game" title="משחק" src={gameUrl(USER_ID, USER_NAME, IS_PARENT || !USER_ID)} />;
+  return <iframe className="wf-game" title="משחק" src={gameUrl(USER_ID, USER_NAME, IS_PARENT || !USER_ID, ROLE)} />;
 }

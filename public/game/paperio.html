@@ -1618,69 +1618,108 @@
     return false;
   }
 
+  // How sharp the rivals are, by the player's age (set by the app): little ones 0.6, children 1, parents 1.3.
+  const SKILL = { tot: 0.6, kid: 1, parent: 1.3 }[PARAMS.get('level')] || 1;
+  // Which bots stalk the player: about 15% for little ones, 45% for children, 65% for parents.
+  const STALK_FROM = { tot: 0.85, kid: 0.55, parent: 0.35 }[PARAMS.get('level')] ?? 0.55;
+
+  /** Nearest point of a trail to (x, y), sampled; Infinity without a trail. */
+  function nearestTrail(owner, x, y, step = 3) {
+    let best = Infinity, bx = 0, by = 0;
+    for (let i = 0; i < owner.trail.length; i += step) {
+      const t = owner.trail[i];
+      const d = Math.hypot(t.x - x, t.y - y);
+      if (d < best) { best = d; bx = t.x; by = t.y; }
+    }
+    return { d: best, x: bx, y: by };
+  }
+
   // A bot leaves its land, draws three sides of a box and returns home, the way players capture in Paper.io 2.
-  // It also hunts a trail that passes close by.
+  // It looks around 10 times a second (bots at different moments) and keeps its decision in between:
+  // 1. Danger: a rival head close to its own trail sends it straight home.
+  // 2. Hunt: an exposed trail in reach. A longer trail is worth a longer trip, the player's above all.
+  // 3. Head-on: inside its own land it wins a head-on, so it charges a rival outside theirs.
+  // 4. Stalk (below).
   function updateBotAI(bot, dt) {
     const home = inOwnLand(bot);
     if (home) bot.botPlan = null;
 
-    let target = bot.aiTargetAngle;
-
-    // Hunt: go for an exposed trail in reach, the player's first (bots in Paper.io 2 come after you).
-    // A bot with a long trail of its own goes home first. Looking around costs, so each bot looks 10 times
-    // a second (bots at different moments) and keeps its aim in between.
     bot.huntClock = (bot.huntClock || 0) - dt;
     if (bot.huntClock <= 0) {
       bot.huntClock = 0.1;
       bot.huntAngle = null;
-      if (bot.trail.length * CELL < 260) {
-        let best = 120 + bot.aggro * 200;
+      bot.fleeing = false;
+      const myTrail = bot.trail.length * CELL;
+
+      if (myTrail > 0) {
         for (const other of entities) {
-          if (!other.alive || other === bot || other.trail.length < 6 || isProtected(other)) continue;
-          const pull = other.isPlayer ? 0.8 : 1;
-          for (let i = 0; i < other.trail.length; i += 4) {
-            const t = other.trail[i];
-            const d = Math.hypot(t.x - bot.x, t.y - bot.y) * pull;
-            if (d < best) { best = d; bot.huntAngle = Math.atan2(t.y - bot.y, t.x - bot.x); }
+          if (!other.alive || other === bot) continue;
+          if (nearestTrail(bot, other.x, other.y, 4).d < 170 * SKILL) { bot.fleeing = true; break; }
+        }
+      }
+
+      if (!bot.fleeing && myTrail < 380 * SKILL) {
+        let best = (150 + bot.aggro * 200) * SKILL;
+        for (const other of entities) {
+          if (!other.alive || other === bot || isProtected(other)) continue;
+          if (other.trail.length >= 6) {
+            const n = nearestTrail(other, bot.x, bot.y);
+            const worth = n.d - Math.min(260, other.trail.length * CELL * 0.35) * SKILL - (other.isPlayer ? 80 * SKILL : 0);
+            if (worth < best) { best = worth; bot.huntAngle = Math.atan2(n.y - bot.y, n.x - bot.x); }
           }
+          if (home && !inOwnLand(other)) {
+            const d = Math.hypot(other.x - bot.x, other.y - bot.y);
+            if (d < 140 * SKILL && d < best) { best = d; bot.huntAngle = Math.atan2(other.y - bot.y, other.x - bot.x); }
+          }
+        }
+        // 4. Stalk: with nothing to hunt, the bolder bots keep close to the player (even while the player is home),
+        //    so they are already there when a trail starts. More of them at a higher level.
+        const player = entities.find(e => e.isPlayer && e.alive);
+        if (bot.huntAngle == null && player && bot.aggro > STALK_FROM && myTrail < 200 && !isProtected(player)) {
+          const d = Math.hypot(player.x - bot.x, player.y - bot.y);
+          if (d < 800 * SKILL && d > 170) bot.huntAngle = Math.atan2(player.y - bot.y, player.x - bot.x);
         }
       }
     }
-    if (bot.huntAngle != null && bot.trail.length * CELL < 260) target = bot.huntAngle;
 
-    if (target === bot.aiTargetAngle) {
-      if (home) {
-        bot.aiTimer -= dt;
-        if (bot.aiTimer <= 0) {
-          bot.aiTimer = 0.5 + Math.random() * 0.8;
-          bot.aiTargetAngle = wrapAngle(bot.angle + (Math.random() - 0.5) * 1.6);
-        }
-        target = bot.aiTargetAngle;
-      } else {
-        if (!bot.botPlan) {
-          bot.botPlan = {
-            leg: 0,
-            legLen: 110 + Math.random() * 190,
-            dist: 0,
-            turn: Math.random() < 0.5 ? 1 : -1,
-            heading: bot.angle
-          };
-        }
-        const plan = bot.botPlan;
-        plan.dist += bot.currentSpeed * dt;
-        if (plan.leg < 3 && plan.dist >= plan.legLen * (plan.leg === 1 ? 1.3 : 1)) {
-          plan.leg += 1;
-          plan.dist = 0;
-          plan.heading = wrapAngle(plan.heading + plan.turn * Math.PI / 2);
-        }
-        if (plan.leg < 3) {
-          target = plan.heading;
-        } else {
-          const start = bot.trailPts[0] || { x: bot.x, y: bot.y };
-          target = Math.atan2(start.y - bot.y, start.x - bot.x);
-        }
-        bot.aiTargetAngle = target;
+    let target = bot.aiTargetAngle;
+    if (bot.fleeing && bot.trail.length > 0) {
+      const start = bot.trailPts[0] || { x: bot.x, y: bot.y };
+      target = Math.atan2(start.y - bot.y, start.x - bot.x);
+      if (bot.botPlan) bot.botPlan.leg = 3;
+    } else if (bot.huntAngle != null) {
+      target = bot.huntAngle;
+    } else if (home) {
+      bot.aiTimer -= dt;
+      if (bot.aiTimer <= 0) {
+        bot.aiTimer = 0.5 + Math.random() * 0.8;
+        bot.aiTargetAngle = wrapAngle(bot.angle + (Math.random() - 0.5) * 1.6);
       }
+      target = bot.aiTargetAngle;
+    } else {
+      if (!bot.botPlan) {
+        bot.botPlan = {
+          leg: 0,
+          legLen: 110 + Math.random() * 190,
+          dist: 0,
+          turn: Math.random() < 0.5 ? 1 : -1,
+          heading: bot.angle
+        };
+      }
+      const plan = bot.botPlan;
+      plan.dist += bot.currentSpeed * dt;
+      if (plan.leg < 3 && plan.dist >= plan.legLen * (plan.leg === 1 ? 1.3 : 1)) {
+        plan.leg += 1;
+        plan.dist = 0;
+        plan.heading = wrapAngle(plan.heading + plan.turn * Math.PI / 2);
+      }
+      if (plan.leg < 3) {
+        target = plan.heading;
+      } else {
+        const start = bot.trailPts[0] || { x: bot.x, y: bot.y };
+        target = Math.atan2(start.y - bot.y, start.x - bot.x);
+      }
+      bot.aiTargetAngle = target;
     }
 
     if (botDanger(bot, target)) {
@@ -1690,7 +1729,7 @@
       }
     }
 
-    bot.angle = lerpAngle(bot.angle, target, Math.min(1, dt * 6));
+    bot.angle = lerpAngle(bot.angle, target, Math.min(1, dt * (6 + 3 * SKILL)));
   }
 
   function updateEntity(ent, dt) {

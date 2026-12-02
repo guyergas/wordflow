@@ -44,6 +44,11 @@ describe('game', () => {
     expect(gameSrc).toContain("'wf-hearts'");
   });
 
+  it('the rivals follow the player\'s age', () => {
+    expect(new URLSearchParams(gameUrl('omer', 'עומר', false, 'tot').split('#')[1]).get('level')).toBe('tot');
+    expect(script).toMatch(/const SKILL = \{ tot: [\d.]+, kid: 1, parent: [\d.]+ \}/);
+  });
+
   it('the game script parses', () => {
     expect(() => new Function(script)).not.toThrow();
   });
