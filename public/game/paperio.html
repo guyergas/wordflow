@@ -427,6 +427,12 @@
     font-size: 14px;
   }
 
+  .end-level {
+    margin: -4px 0 10px;
+    font-weight: 800;
+    color: #475569;
+  }
+
   .end-stats > div {
     border-radius: 12px;
     padding: 4px 6px;
@@ -489,6 +495,7 @@
         <div class="wallet-chip" id="walletStarsChip">⭐ <span id="menuStars">0</span></div>
         <div class="wallet-chip" id="walletGemsChip">💎 <span id="menuGems">0</span></div>
         <div class="wallet-chip" id="walletHeartsChip">❤️ <span id="menuHearts">0</span></div>
+        <div class="wallet-chip">⚔️ רמה <span id="menuLevel">1</span></div>
       </div>
     </div>
 
@@ -550,6 +557,7 @@
     </div>
 
 
+    <p id="endLevel" class="end-level"></p>
  <button id="reviveBtn" class="btn btn-primary" style="display:none;background:linear-gradient(135deg,#f43f5e,#be123c);box-shadow:0 10px 24px rgba(225,29,72,0.3);" type="button">לחזור למשחק ❤️</button>
     <button id="playAgainBtn" class="btn btn-primary" type="button">שחק שוב 🔄</button>
     <button id="endMenuBtn" class="btn btn-secondary" style="width:100%;margin-top:8px;" type="button">תפריט ראשי</button>
@@ -1276,6 +1284,7 @@
 
   function startNewMatch() {
     pickTheme();
+    applySkill();
     clearFlyingTokens();
     ownerGrid.fill(0);
     ownerCounts = [];
@@ -1561,6 +1570,9 @@
     // The killer takes the loser's land. With no killer, the land becomes empty.
     // The end screen shows the land held just before the loss, so it is saved before the land moves.
     victim.finalPct = (countTerritoryFor(victim.id) / TOTAL_ISLAND_CELLS) * 100;
+    // Had the biggest land on the island when it ended: counts as a win for the rivals' level.
+    const mine = ownerCounts[victim.num] || 0;
+    victim.wasTop = mine > 0 && entities.every(e => e === victim || !e.alive || (ownerCounts[e.num] || 0) < mine);
     const hasKiller = killer && killer.alive && killer !== victim;
     const stolenCount = transferAll(victim.num, hasKiller ? killer.num : 0);
 
@@ -1618,10 +1630,21 @@
     return false;
   }
 
-  // How sharp the rivals are, by the player's age (set by the app): little ones 0.85, children 1, parents 1.3.
-  const SKILL = { tot: 0.85, kid: 1, parent: 1.3 }[PARAMS.get('level')] || 1;
-  // Which bots stalk the player: about 30% for little ones, 45% for children, 65% for parents.
-  const STALK_FROM = { tot: 0.7, kid: 0.55, parent: 0.35 }[PARAMS.get('level')] ?? 0.55;
+  // How sharp the rivals are. It starts by the player's age (set by the app): little ones 0.85, children 1,
+  // parents 1.3, and then follows the player: each win (the biggest land on the island at the end, or the
+  // whole map) raises it, each loss lowers it a smaller step. Kept per player in the save, so it syncs.
+  const BASE_SKILL = { tot: 0.85, kid: 1, parent: 1.3 }[PARAMS.get('level')] || 1;
+  const SKILL_MIN = 0.5, SKILL_MAX = 2.2, SKILL_UP = 0.1, SKILL_DOWN = 0.06;
+  if (typeof save.skill !== 'number') save.skill = BASE_SKILL;
+  let SKILL = 1, STALK_FROM = 0.55;
+  /** Which bots stalk the player follows the skill too: about 30% at 0.85, 45% at 1, 65% at 1.3. */
+  function applySkill() {
+    SKILL = Math.max(SKILL_MIN, Math.min(SKILL_MAX, save.skill));
+    STALK_FROM = Math.max(0.1, Math.min(0.9, 1.25 - 0.7 * SKILL));
+  }
+  applySkill();
+  /** The rivals' level as the player sees it: 1 at the easiest, 6 for a child starting out. */
+  const skillLevel = () => Math.round((save.skill - SKILL_MIN) * 10) + 1;
 
   /** Nearest point of a trail to (x, y), sampled; Infinity without a trail. */
   function nearestTrail(owner, x, y, step = 3) {
@@ -1901,6 +1924,15 @@
 
     const player = entities.find(e => e.isPlayer);
     const pct = player && !player.alive && player.finalPct !== undefined ? player.finalPct : getAreaPct('player');
+
+    // The rivals' level follows the result.
+    const won = isWin || !!(player && player.wasTop);
+    const levelBefore = skillLevel();
+    save.skill = Math.max(SKILL_MIN, Math.min(SKILL_MAX, save.skill + (won ? SKILL_UP : -SKILL_DOWN)));
+    const levelAfter = skillLevel();
+    document.getElementById('endLevel').textContent = levelAfter > levelBefore
+      ? `היריבים עולים לרמה ${levelAfter}`
+      : levelAfter < levelBefore ? `היריבים יורדים לרמה ${levelAfter}` : `רמת היריבים: ${levelAfter}`;
     const kills = player ? player.kills : 0;
     // Collected during play, then the end converts: land -> stars (1 per 1%), each kill -> 2 gems, a win adds a bonus.
     const runStars = player ? player.runStars : 0;
@@ -3058,6 +3090,7 @@
   function refreshAllUI() {
     document.getElementById('menuStars').textContent = `${save.stars}`;
     document.getElementById('menuGems').textContent = `${save.gems}`;
+    document.getElementById('menuLevel').textContent = `${skillLevel()}`;
     const hearts = heartsLeft();
     document.getElementById('menuHearts').textContent = FREE ? '∞' : `${hearts}/${MAX_HEARTS}`;
     const playBtn = document.getElementById('playNowBtn');

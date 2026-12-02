@@ -49,6 +49,13 @@ describe('game', () => {
     expect(script).toMatch(/const SKILL = \{ tot: [\d.]+, kid: 1, parent: [\d.]+ \}/);
   });
 
+  it('the rivals\' level follows the player: up on a win, down a smaller step on a loss, kept in the save', () => {
+    expect(script).toMatch(/save\.skill = Math\.max\(SKILL_MIN, Math\.min\(SKILL_MAX, save\.skill \+ \(won \? SKILL_UP : -SKILL_DOWN\)\)\)/);
+    const up = Number(script.match(/SKILL_UP = ([\d.]+)/)![1]), down = Number(script.match(/SKILL_DOWN = ([\d.]+)/)![1]);
+    expect(up).toBeGreaterThan(down);
+    expect(script).toMatch(/const won = isWin \|\| !!\(player && player\.wasTop\)/);
+  });
+
   it('the game script parses', () => {
     expect(() => new Function(script)).not.toThrow();
   });
