@@ -9,6 +9,13 @@ describe('Thai bank', () => {
     expect(THAI_LEVELS).toHaveLength(15);
     THAI_LEVELS.forEach((_, i) => expect(THAI_WORDS.filter((w) => w.level === i).length).toBeGreaterThan(5));
   });
+  it('teaches the restaurant and the market before connecting words', () => {
+    const level = (he: string) => THAI_WORDS.find((w) => w.he === he)!.level;
+    expect(level('אני (לגבר)')).toBe(0);
+    expect(level('אפשר תפריט בבקשה')).toBeLessThan(level('אבל'));
+    expect(level('כמה באט?')).toBeLessThan(level('אבל'));
+    expect(level('גדול')).toBe(level('כמה באט?'));
+  });
   it('keeps every field filled, with Thai script and a Latin transliteration', () => {
     for (const w of THAI_WORDS) {
       expect(w.he.trim()).toBe(w.he);
