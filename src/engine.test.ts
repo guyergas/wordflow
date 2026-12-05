@@ -5,7 +5,7 @@ import { WORDS, WORD, LEVELS } from './words';
 import { buildReport } from './report';
 import { classified, recordSentence, SENTENCES, sentencePlan, tokens, unknownWords } from './sentences';
 import {
-  applyPlacement, buildPlan, clozeOf, dayLog, grade, initialState, isKnown, KNOWN_BOX, LEARNING_CAP, freshMetric, newAllowance,
+  applyPlacement, buildPlan, clozeOf, dayLog, grade, initialState, isKnown, KNOWN_BOX, LEARNING_CAP, FAST_CAP, warmCap, freshMetric, newAllowance,
   spellingPlan, practicePlan, restorePaused, options, recordRecognition, resolveCheck, nextNewWords, buildPlan as bp, recordSpelling, questionCount, studyTimeLabel, addStudyTime, formatStudyTime, studySeconds, onTheWay, steppedToday, totals, spellLevel, spellKind, givenLetters, spellAlign, spellDiff, State, tileSet, trapsAt, ws, freshWord,
 } from './engine';
 
@@ -143,7 +143,7 @@ describe('daily plan', () => {
   });
   it('closes the gate at the cap and consolidates instead of adding', () => {
     let st = { ...initialState(), onboarded: true };
-    const ids = WORDS.slice(0, LEARNING_CAP).map((w) => w.id);
+    const ids = WORDS.slice(0, FAST_CAP).map((w) => w.id);
     for (const id of ids) st = recordRecognition(st, id, true, T - 1, 'new');
     expect(newAllowance(st, T)).toBe(0);
     const plan = buildPlan(st, T);
@@ -151,16 +151,32 @@ describe('daily plan', () => {
     expect(plan.newIds.every((id) => ids.includes(id))).toBe(true);
     expect(plan.steps.some((s) => s.part === 'new')).toBe(true);
   });
-  it('all-correct pace is 4 new words a day, with the pool never above the cap', () => {
+  it('all-correct pace opens the fast lane, with the pool never above its cap', () => {
     let st = { ...initialState(), onboarded: true };
     const counts: number[] = [];
     for (let d = 0; d < 14; d++) {
       st = simulateDay(st, T + d);
       counts.push(WORDS.filter((w) => ws(st, w.id).met !== null).length);
       const learning = WORDS.filter((w) => { const x = ws(st, w.id); return x.met !== null && x.r.box < KNOWN_BOX; }).length;
-      expect(learning).toBeLessThanOrEqual(LEARNING_CAP);
+      expect(learning).toBeLessThanOrEqual(FAST_CAP);
     }
-    expect(counts[13]).toBeGreaterThanOrEqual(40);
+    expect(counts[13]).toBeGreaterThanOrEqual(60);
+  });
+  it('brings back every due known word, up to the warm-up cap', () => {
+    let st = { ...initialState(), onboarded: true };
+    const ids = WORDS.slice(0, 30).map((w) => w.id);
+    for (const id of ids) st = { ...st, words: { ...st.words, [id]: { r: { ...freshMetric(), box: KNOWN_BOX, due: T, ok: 3, last: T - 4 }, s: freshMetric(), met: T - 10 } } };
+    const warm = buildPlan(st, T).steps.filter((s) => s.part === 'warm' && s.kind !== 'match');
+    expect(warm.length).toBe(warmCap());
+  });
+  it('a pile of due words holds new words back only when answers are shaky', () => {
+    const base = { ...initialState(), onboarded: true };
+    let st = base;
+    for (const w of WORDS.slice(0, 60)) st = { ...st, words: { ...st.words, [w.id]: { r: { ...freshMetric(), box: KNOWN_BOX, due: T, ok: 3, last: T - 4 }, s: freshMetric(), met: T - 10 } } };
+    const shaky = { ...st, days: { [T - 1]: { ...dayLog(st, T - 1), rOk: 14, rNo: 6 } } };
+    const solid = { ...st, days: { [T - 1]: { ...dayLog(st, T - 1), rOk: 20, rNo: 1 } } };
+    expect(newAllowance(shaky, T)).toBe(0);
+    expect(newAllowance(solid, T)).toBeGreaterThan(MAX_NEW_PER_DAY);
   });
   it('a learner who keeps failing recognition gets far fewer new words', () => {
     let st = { ...initialState(), onboarded: true };
@@ -301,7 +317,7 @@ describe('extra rounds of new words', () => {
       one = round(one, T + d, {});
       st = round(st, T + d, {});
       for (let r = 0; r < 2 && newAllowance(st, T + d) > 0; r++) st = round(st, T + d, { bonus: true });
-      expect(pool(st)).toBeLessThanOrEqual(LEARNING_CAP);
+      expect(pool(st)).toBeLessThanOrEqual(FAST_CAP);
     }
     expect(met(st)).toBeGreaterThan(met(one));
   });

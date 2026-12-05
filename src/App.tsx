@@ -8,7 +8,9 @@ import {
   applyPlacement, buildPlan, clozeOf, currentLevel, dayLog, dayNumber, hardWords, isKnown, isMet, Kind, label, levelStats, LEARNING_CAP, options,
   Part, Plan, placementWords, PLACEMENT_PASS, recordRecognition, recordSpelling, givenLetters, spellLevel, spellAlign, spellDiff, spellKnown, spellMeasured, State, Step, tileSet,
   toggleFlag, topConfusions, topTraps, totals, weekDays, ws, isLearning, newAllowance, nextNewWords, addStudyTime, questionCount, studyTimeLabel, studySeconds, resolveCheck, restorePaused, repairPlans, onTheWay, steppedToday, spellCandidates,
+  easeConfusion, setHook, usedToday,
 } from './engine';
+import { THAI_HOOKS } from './thaiHooks';
 import { metricOf, readyCount, recordSentence, Sentence, SENTENCES, sentenceKind, sentencePlan, sentencesKnown, tokens, TOPICS, unknownWords } from './sentences';
 import { COURSE_ID, COURSES, HAS_SPELLING, IS_THAI, USER_NAME, x } from './course';
 import { SummaryTab, TodayPlan } from './summaryUi';
@@ -440,6 +442,7 @@ function Exercise(p: ExProps) {
     case 'check': return <Check {...p} />;
     case 'intro': return <Intro {...p} />;
     case 'match': return <Match {...p} />;
+    case 'recall': return <Recall {...p} />;
     case 'tiles': case 'gaps': return <TileSpell {...p} />;
     case 'memo': case 'type': return <TypeSpell {...p} />;
     default: return <Choice {...p} />;
@@ -466,6 +469,7 @@ function Intro({ st, step, onNext }: ExProps) {
       <WordFace w={w} />
       <button type="button" className="speak" onClick={() => say(w.en)} aria-label="השמעה"><SpeakIcon /></button>
       <div className="meaning">{w.he}</div>
+      <HookLine st={st} id={w.id} />
       <RepeatCue strong />
       {w.ex && <button type="button" className="sentence" dir="ltr" lang="en" onClick={() => say(w.ex)}><span>{highlight(w.ex, w.en)}</span><span className="s-icon"><SpeakIcon /></span></button>}
       <div className="grow" />
@@ -531,7 +535,8 @@ function Choice({ st, update, step, onResult, onNext }: ExProps) {
   const say = useSay(st);
   const kind: Kind = step.kind === 'listen' && !canSpeak() ? 'meaning' : step.kind === 'cloze' && !w.ex ? 'reverse' : step.kind;
   const count = step.part === 'warm' || step.part === 'new' ? 3 : 4;
-  const opts = useMemo(() => options(st, w.id, count), [w.id]);
+  // A confused pair: the two words side by side, so the difference is what she practises.
+  const opts = useMemo(() => (kind === 'pair' && step.ids ? [...step.ids].sort(() => Math.random() - 0.5).map((id) => WORD[id]) : options(st, w.id, count)), [w.id]);
   const [picked, setPicked] = useState<string | null>(null);
   const correct = picked === w.id;
 
@@ -543,16 +548,19 @@ function Choice({ st, update, step, onResult, onNext }: ExProps) {
     const ok = o.id === w.id;
     if (st.settings.sound) (ok ? sfx.good : sfx.bad)();
     onResult(ok, { chosen: o.id });
+    if (ok && kind === 'pair') { const other = step.ids?.find((x) => x !== w.id); if (other) update((s) => easeConfusion(easeConfusion(s, w.id, other), other, w.id)); }
     if (ok) { if (IS_THAI || (kind !== 'listen' && kind !== 'meaning' && st.settings.autoSpeak)) say(w.en); setTimeout(onNext, AFTER_RIGHT); }
     else if (IS_THAI || st.settings.autoSpeak) say(w.en);
   };
 
-  const showEnglishAnswers = kind === 'reverse' || kind === 'cloze';
+  const showEnglishAnswers = kind === 'reverse' || kind === 'cloze' || kind === 'pair';
+  const other = kind === 'pair' ? WORD[step.ids?.find((x) => x !== w.id) ?? ''] : undefined;
   return (
     <div className="q">
       {kind === 'meaning' && <><p className="prompt">מה פירוש המילה?</p><button type="button" className={`word-hero as-btn ${longClass(w.en)}`} onClick={() => say(w.en)}><En>{w.en}</En></button></>}
       {kind === 'reverse' && <><p className="prompt">איך אומרים {x('באנגלית', 'בתאית')}?</p><div className="word-hero he">{w.he}</div></>}
       {kind === 'listen' && <><p className="prompt">מה שמעת?</p><button type="button" className="speak big" onClick={() => say(w.en)} aria-label="השמעה"><SpeakIcon /></button>{picked && <div className="word-hero small-hero"><En>{w.en}</En></div>}</>}
+      {kind === 'pair' && <><p className="prompt">שתי מילים שקל לבלבל. איזו מהן?</p><div className="word-hero he">{w.he}</div></>}
       {kind === 'cloze' && <><p className="prompt">איזו מילה משלימה את המשפט?</p><div className="cloze" dir="ltr" lang="en">{picked ? highlight(w.ex, w.en) : clozeOf(w)}</div></>}
       <div className="answers" dir={showEnglishAnswers ? 'ltr' : undefined}>
         {opts.map((o) => (
@@ -566,6 +574,9 @@ function Choice({ st, update, step, onResult, onNext }: ExProps) {
         <div className="feedback bad" role="status">
           <div className="fb-word"><En className="big-en">{w.en}</En><b>{w.he}</b></div>
           {w.ex && <p className="fb-ex" dir="ltr" lang="en">{highlight(w.ex, w.en)}</p>}
+          {other && <p className="pair-note"><En>{other.en}</En> = {other.he}</p>}
+          <HookLine st={st} id={w.id} />
+          {!step.retry && ws(st, w.id).r.no >= 2 && <HookEditor st={st} update={update} id={w.id} />}
           <RepeatCue />
           <div className="fb-actions">
             {!step.retry && <FlagButton st={st} update={update} id={w.id} m="r" />}
@@ -573,7 +584,69 @@ function Choice({ st, update, step, onResult, onNext }: ExProps) {
           </div>
         </div>
       )}
-      {picked && correct && <div className="feedback good" role="status"><b>{praise(step.id)}</b><RepeatCue /></div>}
+      {picked && correct && <div className="feedback good" role="status"><b>{praise(step.id)}</b>{other && <><p className="pair-note"><En>{other.en}</En> = {other.he}</p><HookLine st={st} id={w.id} /></>}<RepeatCue /></div>}
+    </div>
+  );
+}
+
+/** Recall out loud: the meaning is shown, she says the word, then checks herself against the recording. */
+function Recall({ st, update, step, onResult, onNext }: ExProps) {
+  const w = WORD[step.id];
+  const say = useSay(st);
+  const [shown, setShown] = useState(false);
+  const [answer, setAnswer] = useState<boolean | null>(null);
+  const reveal = () => { setShown(true); say(w.en); };
+  const judge = (ok: boolean) => {
+    if (answer !== null) return;
+    setAnswer(ok);
+    if (st.settings.sound) (ok ? sfx.good : sfx.tap)();
+    onResult(ok);
+    if (ok) setTimeout(onNext, 900);
+  };
+  return (
+    <div className="q">
+      <p className="prompt">איך אומרים {x('באנגלית', 'בתאית')}?</p>
+      <div className="word-hero he">{w.he}</div>
+      {!shown && <><RepeatCue strong /><div className="grow" /><button type="button" className="cta" onClick={reveal}>הצג תשובה</button></>}
+      {shown && (
+        <>
+          <button type="button" className={`word-hero as-btn ${longClass(w.en)}`} onClick={() => say(w.en)}><En>{w.en}</En></button>
+          {answer === null && <div className="answers">
+            <button type="button" className="ans" onClick={() => judge(true)}>ידעתי</button>
+            <button type="button" className="ans" onClick={() => judge(false)}>לא ידעתי</button>
+          </div>}
+          {answer === false && (
+            <div className="feedback soft" role="status">
+              <HookLine st={st} id={w.id} />
+              {!step.retry && ws(st, w.id).r.no >= 2 && <HookEditor st={st} update={update} id={w.id} />}
+              <RepeatCue />
+              <div className="fb-actions"><button type="button" className="btn-next" onClick={onNext}>הבנתי</button></div>
+            </div>
+          )}
+          {answer === true && <div className="feedback good" role="status"><b>{praise(step.id)}</b></div>}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** The word's memory hook: her own first, otherwise the ready one. */
+const hookOf = (st: State, id: string) => st.hooks?.[id] ?? (IS_THAI ? THAI_HOOKS[WORD[id]?.he] : undefined);
+function HookLine({ st, id }: { st: State; id: string }) {
+  const h = hookOf(st, id);
+  return h ? <p className="hook"><span aria-hidden="true">💡</span> {h}</p> : null;
+}
+
+/** After a second miss: a hook she makes up herself sticks better than a ready one. */
+function HookEditor({ st, update, id }: { st: State; update: Update; id: string }) {
+  const [text, setText] = useState(st.hooks?.[id] ?? '');
+  const [saved, setSaved] = useState(false);
+  if (saved) return <p className="small muted">הטריק נשמר. הוא יופיע בפעם הבאה.</p>;
+  return (
+    <div className="hook-edit">
+      <label htmlFor={`hook-${id}`}>{x('איך תזכרי את זה? צליל דומה בעברית ותמונה מצחיקה', 'איך תזכור את זה? צליל דומה בעברית ותמונה מצחיקה')}</label>
+      <div className="row"><input id={`hook-${id}`} value={text} maxLength={200} onChange={(e) => setText(e.target.value)} />
+        <button type="button" className="btn-next" disabled={!text.trim()} onClick={() => { update((s) => setHook(s, id, text)); setSaved(true); }}>שמירה</button></div>
     </div>
   );
 }
@@ -1051,6 +1124,11 @@ function WordSheet({ st, update, id, onClose }: { st: State; update: Update; id:
         {HAS_SPELLING && <div><span>איות</span><b>{label(s.s, spellMeasured(s) || s.s.flag)}</b><small>{s.s.ok} נכון · {s.s.no} טעויות</small><FlagButton st={st} update={update} id={id} m="s" /></div>}
       </div>
       {HAS_SPELLING && spellKnown(s) && isKnown(s) && <p className="small muted center">שני המדדים מבוססים. מעולה!</p>}
+      <HookLine st={st} id={id} />
+      <HookEditor key={id} st={st} update={update} id={id} />
+      {IS_THAI && (s.r.last === dayNumber()
+        ? <p className="small muted center">התרגול של היום כבר נספר למילה הזו.</p>
+        : <button type="button" className="ans" onClick={() => update((x0) => usedToday(x0, id, dayNumber()))}>השתמשתי בה היום בשיחה</button>)}
     </Sheet>
   );
 }

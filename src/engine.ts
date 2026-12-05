@@ -10,7 +10,7 @@ import { LEVELS, WORD, WORDS, Word } from './words';
 export interface Metric { box: number; due: number; flag: boolean; clear: number; ok: number; no: number; last: number }
 export interface WordState { r: Metric; s: Metric; met: number | null; assumed?: boolean }
 export type Part = 'warm' | 'boost' | 'new';
-export type Kind = 'check' | 'intro' | 'meaning' | 'reverse' | 'listen' | 'cloze' | 'match' | 'tiles' | 'gaps' | 'memo' | 'type' | 'review';
+export type Kind = 'check' | 'intro' | 'meaning' | 'reverse' | 'listen' | 'cloze' | 'match' | 'tiles' | 'gaps' | 'memo' | 'type' | 'review' | 'recall' | 'pair';
 export interface Step { part: Part; kind: Kind; id: string; ids?: string[]; retry?: boolean }
 export interface DayLog { rOk: number; rNo: number; sOk: number; sNo: number; fresh: number; done: boolean; sen?: number; sec?: number; known?: number; spelled?: number }
 export interface Plan {
@@ -23,6 +23,8 @@ export interface State {
   traps: Record<string, number>; confusions: Record<string, Record<string, number>>;
   /** One-time resets already applied, by name. */
   resets?: string[];
+  /** Her own memory hooks, by word id. */
+  hooks?: Record<string, string>;
   settings: { sound: boolean; autoSpeak: boolean; voice: string; rate: number; weeklyGoal: number };
 }
 
@@ -33,6 +35,16 @@ export const KNOWN_BOX = 3;
 /** New words stop arriving while this many words are still not established. */
 export const LEARNING_CAP = IS_THAI ? 24 : 36;
 export const MAX_NEW_PER_DAY = IS_THAI ? 4 : 6;
+export const MAX_NEW_FAST = IS_THAI ? 7 : 9;
+/** Share of right answers over the last three days that opens the faster lane. */
+export const FAST_RATE = 0.85;
+/** The room for words in progress in the faster lane. */
+export const FAST_CAP = LEARNING_CAP + 12;
+/** Known words that are due all come back in the warm-up, up to this many. Without it older words pile up and fade. */
+export const DUE_ALL = true;
+export const warmCap = (short = false) => (IS_THAI ? (short ? 8 : 16) : short ? 6 : 12);
+/** Known words whose review day has come. */
+export const dueKnown = (st: State, today: number) => WORDS.filter((w) => { const s = ws(st, w.id); return isKnown(s) && s.r.due <= today; }).length;
 
 export const dayNumber = (d: Date = new Date()) =>
   Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 864e5 + 0.5);
@@ -72,11 +84,16 @@ function shuffle<T>(a: T[], rnd: () => number): T[] {
 /** How many new words she may meet today. Recognition is the gate; spelling has no say. */
 export function newAllowance(st: State, today: number, short = false): number {
   const learning = WORDS.filter((w) => isLearning(ws(st, w.id))).length;
-  let room = Math.max(0, LEARNING_CAP - learning);
   let ok = 0, no = 0;
   for (let d = today - 3; d < today; d++) { const l = st.days[d]; if (l) { ok += l.rOk; no += l.rNo; } }
-  if (ok + no >= 10 && ok / (ok + no) < 0.65) room = Math.min(room, 2);
-  return Math.min(room, short ? 2 : MAX_NEW_PER_DAY);
+  const rate = ok + no >= 10 ? ok / (ok + no) : null;
+  // Solid recent answers open a faster lane: more new words a day and more room for words in progress.
+  const fast = rate !== null && ok + no >= 15 && rate >= FAST_RATE;
+  let room = Math.max(0, (fast ? FAST_CAP : LEARNING_CAP) - learning);
+  if (rate !== null && rate < 0.65) room = Math.min(room, 2);
+  // Reviews come first, but only when they are shaky: a pile of due words she answers well never holds her back.
+  if (DUE_ALL && !fast) { const due = dueKnown(st, today); if (due > 2 * warmCap(short)) room = 0; else if (due > warmCap(short)) room = Math.min(room, 2); }
+  return Math.min(room, short ? 2 : fast ? MAX_NEW_FAST : MAX_NEW_PER_DAY);
 }
 
 export const nextNewWords = (st: State, n: number): Word[] =>
@@ -84,9 +101,13 @@ export const nextNewWords = (st: State, n: number): Word[] =>
 
 const recKind = (box: number, i: number): Kind => {
   if (box <= 1) return 'meaning';
+  // Thai has no spelling, so recall out loud is its producing exercise.
+  if (IS_THAI) return box === 2 ? (i % 2 ? 'listen' : 'recall') : (['recall', 'listen', 'reverse'] as Kind[])[i % 3];
   if (box === 2) return i % 2 ? 'listen' : 'reverse';
   return (['cloze', 'listen', 'reverse'] as Kind[])[i % 3];
 };
+/** Quick formats for words she already knows. */
+const warmKind = (i: number): Kind => (IS_THAI ? (['recall', 'meaning', 'listen'] as Kind[])[i % 3] : DUE_ALL ? (['meaning', 'listen', 'reverse'] as Kind[])[i % 3] : i % 3 === 2 ? 'listen' : 'meaning');
 export const spellKind = (box: number): Kind => (box <= 2 ? 'gaps' : box === 3 ? 'memo' : 'type');
 
 /**
@@ -171,15 +192,19 @@ export function buildPlan(st: State, today: number, opts: { short?: boolean; ext
     if (recSteps.length) boost.push(recSteps.shift()!);
     if (spellSteps.length) boost.push(spellSteps.shift()!);
   }
+  if (!opts.bonus) for (const [a, b] of confusedPairs(st, used).slice(0, short ? 1 : 2)) { used.add(a); used.add(b); boost.push({ part: 'boost', kind: 'pair', id: a, ids: [a, b] }); }
 
   // Part 1: warm-up. Words she knows, in easy formats, for quick wins.
   const familiar = entries
     .filter((e) => isKnown(e.s) && !used.has(e.w.id))
     .sort((a, b) => a.s.r.due - b.s.r.due || b.s.r.box - a.s.r.box);
   const dueFirst = opts.bonus ? [] : familiar.slice(0, 16);
-  const warmPool = shuffle(dueFirst, rnd).slice(0, short || boost.length >= 7 ? 3 : 4);
+  const dueNow = familiar.filter((e) => e.s.r.due <= today);
+  const warmPool = DUE_ALL && !opts.bonus && dueNow.length > 4
+    ? shuffle(dueNow.slice(0, warmCap(short)), rnd)
+    : shuffle(dueFirst, rnd).slice(0, short || boost.length >= 7 ? 3 : 4);
   warmPool.forEach((e) => used.add(e.w.id));
-  warmPool.forEach((e, i) => steps.push({ part: 'warm', kind: i % 3 === 2 ? 'listen' : 'meaning', id: e.w.id }));
+  warmPool.forEach((e, i) => steps.push({ part: 'warm', kind: warmKind(i), id: e.w.id }));
   const pairs = opts.bonus ? [] : shuffle(familiar.filter((e) => !used.has(e.w.id)), rnd).slice(0, 4).map((e) => e.w.id);
   if (pairs.length === 4) steps.push({ part: 'warm', kind: 'match', id: pairs[0], ids: pairs });
 
@@ -457,6 +482,39 @@ export function dropUnpracticed(st: State): State {
   const kept = entries.filter(([, w]) => w.r.last >= 0 || w.r.ok + w.r.no > 0 || w.s.ok + w.s.no > 0 || w.r.flag);
   if (kept.length === entries.length) return st;
   return { ...st, words: Object.fromEntries(kept), startLevel: 0, plan: null, paused: null };
+}
+
+/** Word pairs she mixed up more than once, both already met, most confused first. */
+export function confusedPairs(st: State, taken: Set<string> = new Set()): [string, string][] {
+  const out: { a: string; b: string; n: number }[] = [];
+  for (const [a, c] of Object.entries(st.confusions)) for (const [b, n] of Object.entries(c)) {
+    if (n >= 2 && WORD[a] && WORD[b] && isMet(ws(st, a)) && isMet(ws(st, b))) out.push({ a, b, n });
+  }
+  const seen = new Set(taken), pairs: [string, string][] = [];
+  for (const p of out.sort((x, y) => y.n - x.n)) { if (seen.has(p.a) || seen.has(p.b)) continue; seen.add(p.a); seen.add(p.b); pairs.push([p.a, p.b]); }
+  return pairs;
+}
+
+/** A pair told apart correctly weighs a little less next time. */
+export function easeConfusion(st: State, a: string, b: string): State {
+  const c = st.confusions[a];
+  if (!c?.[b]) return st;
+  const n = c[b] - 1, rest = { ...c };
+  if (n > 0) rest[b] = n; else delete rest[b];
+  return { ...st, confusions: { ...st.confusions, [a]: rest } };
+}
+
+/** She used the word in real life today: it counts as a right answer, once a day. */
+export function usedToday(st: State, id: string, today: number): State {
+  const w = ws(st, id);
+  if (!isMet(w) || w.r.last === today) return st;
+  return { ...st, words: { ...st.words, [id]: { ...w, r: grade(w.r, true, today) } } };
+}
+
+export function setHook(st: State, id: string, text: string): State {
+  const hooks = { ...(st.hooks ?? {}) };
+  if (text.trim()) hooks[id] = text.trim().slice(0, 200); else delete hooks[id];
+  return { ...st, hooks };
 }
 
 /** Once per name: forgets the words of these chapters, so they come back as new words when their chapter is reached. */

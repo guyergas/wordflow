@@ -845,3 +845,11 @@ html.a-lock .a-finish { height: 100dvh; min-height: 0; overflow: hidden; }
 
 /* No pinch or double-tap zoom anywhere (see noZoom.ts); scrolling still works. Drawing pads keep 'none'. */
 html, body { touch-action: pan-x pan-y; }
+
+/* Memory hooks and confused pairs */
+.hook { margin: 8px 0 0; padding: 8px 12px; border-radius: 12px; background: var(--surface-2); font-size: .95rem; line-height: 1.45; text-align: start; }
+.hook-edit { display: grid; gap: 6px; margin-top: 8px; text-align: start; }
+.hook-edit label { font-size: .85rem; opacity: .8; }
+.hook-edit .row { display: flex; gap: 8px; }
+.hook-edit input { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: inherit; font: inherit; }
+.pair-note { margin: 6px 0 0; font-size: .95rem; opacity: .85; }

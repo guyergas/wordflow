@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { THAI_HOOKS } from './thaiHooks';
 import { audioName, THAI_AUDIO, THAI_LEVELS, THAI_SENTENCES, THAI_WORDS } from './thai';
 
 describe('Thai bank', () => {
@@ -15,6 +16,10 @@ describe('Thai bank', () => {
     expect(level('אפשר תפריט בבקשה')).toBeLessThan(level('אבל'));
     expect(level('כמה באט?')).toBeLessThan(level('אבל'));
     expect(level('גדול')).toBe(level('כמה באט?'));
+  });
+  it('ties every memory hook to a real word', () => {
+    const he = new Set(THAI_WORDS.map((w) => w.he));
+    for (const k of Object.keys(THAI_HOOKS)) expect(he.has(k), k).toBe(true);
   });
   it('keeps every field filled, with Thai script and a Latin transliteration', () => {
     for (const w of THAI_WORDS) {
@@ -62,6 +67,22 @@ describe('Thai mode', () => {
     expect(Object.keys(once.words)).toEqual([hi.id]);
     const again = engine.resetLevels({ ...once, words: { ...once.words, [but.id]: known } }, 'x', [but.level]);
     expect(again.words[but.id]).toBeDefined();
+    vi.unstubAllGlobals();
+  });
+  it('asks for recall out loud, drills confused pairs, and counts real use once a day', async () => {
+    const { engine, words } = await load();
+    const T = 500, W = words.WORDS.slice(0, 20);
+    const known = (due: number) => ({ ...engine.freshWord(), met: T - 10, r: { ...engine.freshMetric(), box: 4, due, ok: 4, last: T - 8 } });
+    let st = { ...engine.initialState(), onboarded: true, words: Object.fromEntries(W.map((w) => [w.id, known(T)])) };
+    st = { ...st, confusions: { [W[0].id]: { [W[1].id]: 3 } } };
+    const plan = engine.buildPlan(st, T);
+    expect(plan.steps.some((s) => s.kind === 'recall')).toBe(true);
+    expect(plan.steps.find((s) => s.kind === 'pair')?.ids).toEqual([W[0].id, W[1].id]);
+    const eased = engine.easeConfusion(st, W[0].id, W[1].id);
+    expect(eased.confusions[W[0].id][W[1].id]).toBe(2);
+    const once = engine.usedToday(st, W[2].id, T);
+    expect(once.words[W[2].id].r.box).toBe(5);
+    expect(engine.usedToday(once, W[2].id, T)).toBe(once);
     vi.unstubAllGlobals();
   });
   it('never plans a spelling exercise', async () => {
