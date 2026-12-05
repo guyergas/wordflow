@@ -21,6 +21,8 @@ export interface State {
   v: 1; name: string; onboarded: boolean; startLevel: number;
   paused?: Plan | null; words: Record<string, WordState>; sentences: Record<string, Metric>; days: Record<string, DayLog>; plan: Plan | null;
   traps: Record<string, number>; confusions: Record<string, Record<string, number>>;
+  /** One-time resets already applied, by name. */
+  resets?: string[];
   settings: { sound: boolean; autoSpeak: boolean; voice: string; rate: number; weeklyGoal: number };
 }
 
@@ -455,6 +457,15 @@ export function dropUnpracticed(st: State): State {
   const kept = entries.filter(([, w]) => w.r.last >= 0 || w.r.ok + w.r.no > 0 || w.s.ok + w.s.no > 0 || w.r.flag);
   if (kept.length === entries.length) return st;
   return { ...st, words: Object.fromEntries(kept), startLevel: 0, plan: null, paused: null };
+}
+
+/** Once per name: forgets the words of these chapters, so they come back as new words when their chapter is reached. */
+export function resetLevels(st: State, name: string, levels: number[]): State {
+  if (st.resets?.includes(name)) return st;
+  const gone = new Set(WORDS.filter((w) => levels.includes(w.level)).map((w) => w.id));
+  const words = Object.fromEntries(Object.entries(st.words).filter(([id]) => !gone.has(id)));
+  const sentences = Object.fromEntries(Object.entries(st.sentences).filter(([id]) => !gone.has(`t${id.slice(2)}`)));
+  return { ...st, words, sentences, plan: null, paused: null, resets: [...(st.resets ?? []), name] };
 }
 
 /** A saved round can name a word that a later version replaced. Those steps go, and the round carries on from the same place. */

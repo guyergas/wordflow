@@ -53,6 +53,17 @@ describe('Thai mode', () => {
     return { engine: await import('./engine'), words: await import('./words'), sentences: await import('./sentences') };
   };
 
+  it('forgets a reset chapter once, and keeps the rest', async () => {
+    const { engine, words } = await load();
+    const but = words.WORDS.find((w) => w.he === 'אבל')!, hi = words.WORDS.find((w) => w.he === 'שלום')!;
+    const known = { ...engine.freshWord(), met: 1, r: { ...engine.freshMetric(), box: 3, ok: 3 } };
+    const st = { ...engine.initialState(), words: { [but.id]: known, [hi.id]: known } };
+    const once = engine.resetLevels(st, 'x', [but.level]);
+    expect(Object.keys(once.words)).toEqual([hi.id]);
+    const again = engine.resetLevels({ ...once, words: { ...once.words, [but.id]: known } }, 'x', [but.level]);
+    expect(again.words[but.id]).toBeDefined();
+    vi.unstubAllGlobals();
+  });
   it('never plans a spelling exercise', async () => {
     const { engine, words } = await load();
     expect(words.WORDS).toHaveLength(THAI_WORDS.length);

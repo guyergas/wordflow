@@ -1,10 +1,10 @@
 // Storage, speech and sound. Everything here fails soft: a missing capability never breaks the lesson.
-import { IS_ALEF, IS_THAI, IS_TINYEN, IS_TOTS, STORAGE_KEY as KEY, USER_NAME } from './course';
+import { IS_ALEF, IS_OWNER, IS_THAI, IS_TINYEN, IS_TOTS, STORAGE_KEY as KEY, USER_NAME } from './course';
 import { HEBREW_AUDIO } from './alef/letters';
 import { TOTS_AUDIO } from './tots/numbers';
 import { TINY_EN_AUDIO, TINY_HE_AUDIO } from './tinyen/letters';
 import { WORDS_EN_AUDIO, WORDS_HE_AUDIO } from './littleWords/data';
-import { dropUnpracticed, initialState, repairPlans, State } from './engine';
+import { dropUnpracticed, initialState, repairPlans, resetLevels, State } from './engine';
 import { audioName, THAI_AUDIO } from './thai';
 import { forSpeech, recordingName } from './speech';
 let memory: string | null = null;
@@ -17,7 +17,9 @@ export function load(): State {
     const parsed = JSON.parse(raw);
     const base = initialState();
     const st: State = { ...base, ...parsed, name: USER_NAME || parsed.name, settings: { ...base.settings, ...parsed.settings } };
-    const fixed = repairPlans(IS_THAI ? dropUnpracticed(st) : st);
+    let fixed = repairPlans(IS_THAI ? dropUnpracticed(st) : st);
+    // Guy asked once to relearn the connecting words and extra adjectives after the chapters were reordered (1.52).
+    if (IS_THAI && IS_OWNER) fixed = resetLevels(fixed, 'thai-order-1', [8, 9]);
     if (fixed !== st) save(fixed);
     return fixed;
   } catch { return initialState(); }
