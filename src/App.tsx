@@ -11,6 +11,7 @@ import {
   easeConfusion, setHook, usedToday,
 } from './engine';
 import { THAI_HOOKS } from './thaiHooks';
+import { nearNumbers, nearSayings, NUMBER_LEVELS, NUMBER_RULES, pickNumber, thaiNumber } from './thaiNumbers';
 import { metricOf, readyCount, recordSentence, Sentence, SENTENCES, sentenceKind, sentencePlan, sentencesKnown, tokens, TOPICS, unknownWords } from './sentences';
 import { COURSE_ID, COURSES, HAS_SPELLING, IS_THAI, USER_NAME, x } from './course';
 import { SummaryTab, TodayPlan } from './summaryUi';
@@ -18,7 +19,7 @@ import { EnglishReading } from './englishReading';
 import { GrammarCard } from './grammar/GrammarCard';
 import { LEVELS, WORD, WORDS, Word } from './words';
 import { buildReport, drawReport, fileName, Period, toBlob } from './report';
-import { askPersistence, canSpeak, englishVoices, load, save, saveThaiRecordings, sfx, speak } from './platform';
+import { askPersistence, canSpeak, englishVoices, load, save, saveThaiRecordings, sfx, speak, speakThaiText, canSayThai } from './platform';
 
 type Tab = 'home' | 'path' | 'progress' | 'words';
 type Update = (fn: (s: State) => State) => void;
@@ -95,13 +96,14 @@ export function App() {
   const [tab, setTab] = useState<Tab>('home');
   const [inSession, setInSession] = useState(false);
   const [inSentences, setInSentences] = useState(false);
+  const [inNumbers, setInNumbers] = useState(false);
   const [settings, setSettings] = useState(false);
   const [wordSheet, setWordSheet] = useState<string | null>(null);
   const update: Update = useCallback((fn) => setSt((s) => { const n = fn(s); save(n); return n; }), []);
   const today = dayNumber();
 
   useEffect(() => { void askPersistence(); const t = setTimeout(() => void saveThaiRecordings(), 1500); return () => clearTimeout(t); }, []);
-  useStudyTimer(inSession || inSentences, update);
+  useStudyTimer(inSession || inSentences || inNumbers, update);
 
   const startSession = (opts: StartOpts = {}) => {
     update((raw) => {
@@ -115,12 +117,13 @@ export function App() {
 
   if (!st.onboarded) return <Onboarding st={st} update={update} />;
   if (inSession && st.plan) return <Session st={st} update={update} onExit={() => { update(restorePaused); setInSession(false); setTab('home'); }} onMore={() => startSession(st.plan?.spelling ? { extra: true, spell: true } : { extra: true })} onMoreNew={() => startSession({ bonus: true })} />;
+  if (inNumbers) return <NumbersSession st={st} update={update} onExit={() => setInNumbers(false)} />;
   if (inSentences) return <SentenceSession st={st} update={update} today={today} onExit={() => setInSentences(false)} />;
 
   return (
     <div className="app">
       <main className="page">
-        {tab === 'home' && <Home st={st} today={today} onStart={startSession} onSentences={() => setInSentences(true)} onSettings={() => setSettings(true)} onReadTime={(sec) => update((s) => addStudyTime(s, dayNumber(), sec))} />}
+        {tab === 'home' && <Home st={st} today={today} onStart={startSession} onSentences={() => setInSentences(true)} onNumbers={() => setInNumbers(true)} onSettings={() => setSettings(true)} onReadTime={(sec) => update((s) => addStudyTime(s, dayNumber(), sec))} />}
         {tab === 'progress' && <Views views={[
           ['progress', 'התקדמות', () => <Progress st={st} today={today} onWord={setWordSheet} />],
           ['path', 'המסע', () => <PathScreen st={st} onWord={setWordSheet} />],
@@ -225,7 +228,7 @@ function Onboarding({ st, update }: { st: State; update: Update }) {
 }
 
 // ---------- Home ----------
-function Home({ st, today, onStart, onSentences, onSettings, onReadTime }: { st: State; today: number; onStart: (o?: StartOpts) => void; onSentences: () => void; onSettings: () => void; onReadTime: (sec: number) => void }) {
+function Home({ st, today, onStart, onSentences, onNumbers, onSettings, onReadTime }: { st: State; today: number; onStart: (o?: StartOpts) => void; onSentences: () => void; onNumbers: () => void; onSettings: () => void; onReadTime: (sec: number) => void }) {
   const plan = st.plan && st.plan.day === today && !st.plan.extra ? st.plan : null;
   const log = dayLog(st, today);
   const done = log.done;
@@ -300,6 +303,13 @@ function Home({ st, today, onStart, onSentences, onSettings, onReadTime }: { st:
         <span className="sent-txt"><b>אימון משפטים</b><small>{ready > 0 ? `${ready} משפטים שימושיים מהמילים ש${x('את כבר מכירה', 'אתה כבר מכיר')}` : 'משפטים שימושיים לכל יום'}</small></span>
         <span className="sent-go" aria-hidden="true">←</span>
       </button>
+
+      {IS_THAI && (
+        <button type="button" className="sent-card" onClick={onNumbers}>
+          <span className="sent-txt"><b>אימון מספרים</b><small>{`בונים מספרים: ${NUMBER_LEVELS[st.nums?.lvl ?? 0]}`}</small></span>
+          <span className="sent-go" aria-hidden="true">←</span>
+        </button>
+      )}
 
       {COURSE_ID === 'en' && <GrammarCard known={t.known} onTime={onReadTime} />}
       {COURSE_ID === 'en' && <EnglishReading known={t.known} onTime={onReadTime} />}
@@ -1177,6 +1187,136 @@ function Settings({ st, update, onClose }: { st: State; update: Update; onClose:
       {msg && <p className="cs-note" role="status">{msg}</p>}
     </SettingsSheet>
   );
+}
+
+// ---------- Thai numbers ----------
+type NumKind = 'read' | 'ear' | 'say';
+const NUM_COUNT = 12;
+
+function NumbersSession({ st, update, onExit }: { st: State; update: Update; onExit: () => void }) {
+  const lvl = st.nums?.lvl ?? 0;
+  const [queue, setQueue] = useState(() => Array.from({ length: NUM_COUNT }, (_, i) => ({ n: pickNumber(lvl), kind: (['read', 'ear', 'say'] as NumKind[])[i % 3], retry: false })));
+  const [at, setAt] = useState(-1);
+  const [score, setScore] = useState({ ok: 0, all: 0 });
+  const item = at >= 0 ? queue[at] : undefined;
+  const done = at >= queue.length;
+  const next = lvl < NUMBER_LEVELS.length - 1 && score.ok >= 10 ? lvl + 1 : lvl > 0 && score.ok < 6 ? lvl - 1 : lvl;
+
+  useEffect(() => {
+    if (!done) return;
+    update((s) => ({ ...s, nums: { lvl: next } }));
+    pushProgress(); reward('lesson'); if (st.settings.sound) sfx.win();
+  }, [done]);
+
+  const result = (ok: boolean) => {
+    if (!item || item.retry) return;
+    setScore((c) => ({ ok: c.ok + (ok ? 1 : 0), all: c.all + 1 }));
+    if (!ok) setQueue((q) => [...q, { n: item.n, kind: 'read', retry: true }]);
+  };
+
+  const top = (
+    <div className="s-top">
+      <button type="button" className="round" aria-label="יציאה" onClick={onExit}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" d="m6 6 12 12M18 6 6 18" /></svg></button>
+      <div className="thin grow-bar"><span style={{ width: `${(Math.max(0, at) / queue.length) * 100}%` }} /></div>
+      <span className="topic">{NUMBER_LEVELS[lvl]}</span>
+    </div>
+  );
+
+  if (at < 0) return (
+    <div className="session">
+      {top}
+      <div className="q">
+        <p className="prompt">ארבעה כללים לפני שמתחילים</p>
+        <ul className="num-rules">
+          {NUMBER_RULES.map((r) => <li key={r.he}><b><Bidi t={r.he} /></b><span dir="ltr" lang="th-Latn">{r.ex}</span></li>)}
+        </ul>
+        <div className="grow" />
+        <button type="button" className="cta" onClick={() => setAt(0)}>קדימה</button>
+      </div>
+    </div>
+  );
+
+  if (done) return (
+    <div className="session finish">
+      <Confetti />
+      <span className="stage">אימון מספרים</span>
+      <h1>{next > lvl ? 'עולים שלב!' : score.ok >= 9 ? 'מספרים זה כבר שלך' : 'כל סיבוב מקרב'}</h1>
+      <section className="results-grid one"><div><b>{score.ok}/{score.all}</b><span>נכונים בניסיון הראשון</span></div></section>
+      {next !== lvl && <p className="center">בפעם הבאה: {NUMBER_LEVELS[next]}</p>}
+      <div className="grow" />
+      <button type="button" className="cta" onClick={onExit}>סיום</button>
+    </div>
+  );
+
+  const kind: NumKind = item!.kind === 'ear' && !canSayThai(thaiNumber(item!.n).th) ? 'read' : item!.kind;
+  return (
+    <div className="session" key={at}>
+      {top}
+      <NumberQ st={st} n={item!.n} kind={kind} onResult={result} onNext={() => setAt(at + 1)} />
+    </div>
+  );
+}
+
+function NumberQ({ st, n, kind, onResult, onNext }: { st: State; n: number; kind: NumKind; onResult: (ok: boolean) => void; onNext: () => void }) {
+  const t = thaiNumber(n);
+  const say = () => speakThaiText(t.th);
+  const opts = useMemo(() => kind === 'ear'
+    ? [String(n), ...nearNumbers(n).map(String)].sort(() => Math.random() - 0.5)
+    : [t.tr, ...nearSayings(n)].sort(() => Math.random() - 0.5), [n, kind]);
+  const right = kind === 'ear' ? String(n) : t.tr;
+  const [picked, setPicked] = useState<string | null>(null);
+  const [shown, setShown] = useState(false);
+  const [judged, setJudged] = useState<boolean | null>(null);
+  useEffect(() => { if (kind === 'ear') say(); }, [n]);
+  const finish = (ok: boolean) => { if (st.settings.sound) (ok ? sfx.good : sfx.bad)(); onResult(ok); if (ok) setTimeout(onNext, 1600); };
+  const pick = (o: string) => { if (picked) return; setPicked(o); say(); finish(o === right); };
+  const answer = <div className="num-answer"><b dir="ltr" lang="th-Latn">{t.tr}</b><span>{n.toLocaleString('en-US')}</span></div>;
+  const wrong = picked !== null && picked !== right || judged === false;
+  return (
+    <div className="q">
+      <p className="prompt">{kind === 'ear' ? 'איזה מספר שמעת?' : kind === 'say' ? 'תגיד את המספר בקול בתאית' : 'איך אומרים את המספר?'}</p>
+      {kind === 'ear'
+        ? <button type="button" className="speak big" onClick={say} aria-label="השמעה חוזרת"><SpeakIcon /></button>
+        : <div className="word-hero num-hero" dir="ltr">{n.toLocaleString('en-US')}</div>}
+      <div className="grow" />
+      {kind === 'say' ? (
+        !shown ? <button type="button" className="cta" onClick={() => { setShown(true); say(); }}>הצג תשובה</button> : (
+          <>
+            {answer}
+            {judged === null && <div className="answers">
+              <button type="button" className="ans" onClick={() => { setJudged(true); finish(true); }}>אמרתי נכון</button>
+              <button type="button" className="ans" onClick={() => { setJudged(false); finish(false); }}>טעיתי</button>
+            </div>}
+          </>
+        )
+      ) : (
+        <div className="answers">
+          {opts.map((o) => <button key={o} type="button" dir="ltr" onClick={() => pick(o)}
+            className={`ans ${picked && o === right ? 'right' : ''} ${picked === o && o !== right ? 'wrong' : ''}`}>{kind === 'ear' ? (+o).toLocaleString('en-US') : o}</button>)}
+        </div>
+      )}
+      {wrong && (
+        <div className="feedback soft" role="status">
+          {kind !== 'say' && answer}
+          <p className="small"><Bidi t={ruleFor(n)} /></p>
+          <div className="fb-actions"><button type="button" className="btn-next" onClick={onNext}>הבנתי</button></div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Hebrew text with Thai transliteration inside: each Latin run keeps its own direction. */
+function Bidi({ t }: { t: string }) {
+  return <>{t.split(/([a-zA-Z\u00C0-\u024F\u0300-\u036F]+(?:-[a-zA-Z\u00C0-\u024F\u0300-\u036F]+)*)/).map((p, i) => (i % 2 ? <bdi key={i} dir="ltr">{p}</bdi> : p))}</>;
+}
+
+/** The rule that the number tests, shown after a miss. */
+function ruleFor(n: number): string {
+  if (n % 10 === 1 && n > 10) return 'מספר שמסתיים ב־1 מסתיים ב־èt, לא nùeng.';
+  if (Math.floor(n / 10) % 10 === 2) return '20 הוא yîi-sìp, לא sǎwng-sìp.';
+  if (Math.floor(n / 10) % 10 === 1) return 'עשרות של 1 הן sìp לבד, בלי nùeng.';
+  return 'בונים מהגדול לקטן: phan, ráwy, sìp ואז היחידות.';
 }
 
 // ---------- Sentences ----------

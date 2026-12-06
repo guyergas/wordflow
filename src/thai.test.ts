@@ -16,6 +16,8 @@ describe('Thai bank', () => {
     expect(level('אפשר תפריט בבקשה')).toBeLessThan(level('אבל'));
     expect(level('כמה באט?')).toBeLessThan(level('אבל'));
     expect(level('גדול')).toBe(level('כמה באט?'));
+    expect(level('מאה אלף')).toBeGreaterThan(level('אבל'));
+    expect(level('מיליון')).toBeGreaterThan(level('אבל'));
   });
   it('ties every memory hook to a real word', () => {
     const he = new Set(THAI_WORDS.map((w) => w.he));

@@ -43,6 +43,8 @@ if (synth()) { refreshVoices(); try { synth()!.addEventListener('voiceschanged',
 
 export const englishVoices = () => { refreshVoices(); return voices; };
 export const canSpeak = () => IS_THAI || !!synth();
+/** A Thai voice on the phone, for text that has no recording (such as a built number). */
+export const hasThaiVoice = () => { try { return !!synth()?.getVoices().some((o) => o.lang.toLowerCase().startsWith('th')); } catch { return false; } };
 
 function bestVoice(name: string) {
   refreshVoices();
@@ -130,9 +132,22 @@ function speakThaiVoice(th: string) {
   } catch { /* no audio */ }
 }
 
+const RECORDED = new Set(THAI_AUDIO.map((a) => a.th));
+/** Says any Thai text: the recording when there is one, otherwise the phone's Thai voice. */
+/** Whether this Thai text can be heard here: a recording, or a Thai voice on the phone. */
+export const canSayThai = (th: string) => RECORDED.has(th) || hasThaiVoice();
+export function speakThaiText(th: string) {
+  if (RECORDED.has(th)) { playThai(th); return; }
+  ++turn; try { playing?.stop(); } catch { /* already over */ } stopQueued(); playing = null;
+  speakThaiVoice(th);
+}
+
 function speakThai(text: string) {
   const th = THAI_TEXT.get(text);
-  if (!th) return;
+  if (th) playThai(th);
+}
+
+function playThai(th: string) {
   const mine = ++turn;
   try { playing?.stop(); } catch { /* already over */ } stopQueued();
   playing = null;

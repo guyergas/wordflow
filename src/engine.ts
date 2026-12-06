@@ -25,6 +25,8 @@ export interface State {
   resets?: string[];
   /** Her own memory hooks, by word id. */
   hooks?: Record<string, string>;
+  /** Thai numbers drill: the level reached. */
+  nums?: { lvl: number };
   settings: { sound: boolean; autoSpeak: boolean; voice: string; rate: number; weeklyGoal: number };
 }
 
