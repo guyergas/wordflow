@@ -3,6 +3,7 @@
 // Two independent measures per word:
 //   r = recognition (does she know what it means)  - primary, gates new words
 //   s = spelling (can she write it)                - secondary, never blocks anything
+import { pickNumber } from './thaiNumbers';
 import { HAS_SPELLING, IS_THAI, x } from './course';
 import { PROD_WORDS } from './prodWords';
 import { LEVELS, WORD, WORDS, Word } from './words';
@@ -10,7 +11,7 @@ import { LEVELS, WORD, WORDS, Word } from './words';
 export interface Metric { box: number; due: number; flag: boolean; clear: number; ok: number; no: number; last: number }
 export interface WordState { r: Metric; s: Metric; met: number | null; assumed?: boolean }
 export type Part = 'warm' | 'boost' | 'new';
-export type Kind = 'check' | 'intro' | 'meaning' | 'reverse' | 'listen' | 'cloze' | 'match' | 'tiles' | 'gaps' | 'memo' | 'type' | 'review' | 'recall' | 'pair';
+export type Kind = 'check' | 'intro' | 'meaning' | 'reverse' | 'listen' | 'cloze' | 'match' | 'tiles' | 'gaps' | 'memo' | 'type' | 'review' | 'recall' | 'pair' | 'num';
 export interface Step { part: Part; kind: Kind; id: string; ids?: string[]; retry?: boolean }
 export interface DayLog { rOk: number; rNo: number; sOk: number; sNo: number; fresh: number; done: boolean; sen?: number; sec?: number; known?: number; spelled?: number }
 export interface Plan {
@@ -194,6 +195,8 @@ export function buildPlan(st: State, today: number, opts: { short?: boolean; ext
     if (recSteps.length) boost.push(recSteps.shift()!);
     if (spellSteps.length) boost.push(spellSteps.shift()!);
   }
+  // Thai numbers: two built numbers a day once the numbers chapter has started (id: n<mode>:<number>).
+  if (IS_THAI && !opts.bonus && numbersStarted(st)) for (let i = 0; i < (short ? 1 : 2); i++) boost.push({ part: 'boost', kind: 'num', id: `n${i % 2 ? 'ear' : 'read'}:${pickNumber(st.nums?.lvl ?? 0, rnd)}` });
   if (!opts.bonus) for (const [a, b] of confusedPairs(st, used).slice(0, short ? 1 : 2)) { used.add(a); used.add(b); boost.push({ part: 'boost', kind: 'pair', id: a, ids: [a, b] }); }
 
   // Part 1: warm-up. Words she knows, in easy formats, for quick wins.
@@ -486,6 +489,9 @@ export function dropUnpracticed(st: State): State {
   return { ...st, words: Object.fromEntries(kept), startLevel: 0, plan: null, paused: null };
 }
 
+/** The numbers chapter has started: eleven is already met. */
+export const numbersStarted = (st: State) => WORDS.some((w) => w.he === 'אחת עשרה' && isMet(ws(st, w.id)));
+
 /** Word pairs she mixed up more than once, both already met, most confused first. */
 export function confusedPairs(st: State, taken: Set<string> = new Set()): [string, string][] {
   const out: { a: string; b: string; n: number }[] = [];
@@ -531,7 +537,7 @@ export function resetLevels(st: State, name: string, levels: number[]): State {
 /** A saved round can name a word that a later version replaced. Those steps go, and the round carries on from the same place. */
 function repairOne(plan: Plan): Plan | null {
   const ok = (id: string) => !!WORD[id];
-  const fine = (s: Step) => ok(s.id) && (s.ids ?? []).every(ok);
+  const fine = (s: Step) => s.kind === 'num' || (ok(s.id) && (s.ids ?? []).every(ok));
   if (plan.steps.every(fine) && plan.newIds.every(ok) && plan.alreadyKnown.every(ok) && plan.flagged.every(ok) && plan.gained.r.every(ok) && plan.gained.s.every(ok)) return plan;
   const steps = plan.steps.filter(fine);
   if (!steps.length) return null;

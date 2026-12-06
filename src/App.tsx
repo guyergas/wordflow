@@ -371,6 +371,7 @@ function Session({ st, update, onExit, onMore, onMoreNew }: { st: State; update:
   if (step.part !== shownPart) return <Interlude key={step.part} st={st} plan={plan} part={step.part} onGo={() => setShownPart(step.part)} onExit={onExit} />;
 
   const onResult = (correct: boolean, meta: { chosen?: string; wrongAt?: number[] } = {}) => {
+    if (step.kind === 'num') { setCombo((c) => (correct ? c + 1 : 0)); return; }
     const spelling = ['tiles', 'gaps', 'memo', 'type'].includes(step.kind);
     if (!step.retry) {
       update((s) => spelling
@@ -453,6 +454,7 @@ function Exercise(p: ExProps) {
     case 'intro': return <Intro {...p} />;
     case 'match': return <Match {...p} />;
     case 'recall': return <Recall {...p} />;
+    case 'num': { const [mode, n] = p.step.id.slice(1).split(':'); return <NumberQ st={p.st} n={+n} kind={mode === 'ear' && canSayThai(thaiNumber(+n).th) ? 'ear' : 'read'} onResult={p.onResult} onNext={p.onNext} />; }
     case 'tiles': case 'gaps': return <TileSpell {...p} />;
     case 'memo': case 'type': return <TypeSpell {...p} />;
     default: return <Choice {...p} />;

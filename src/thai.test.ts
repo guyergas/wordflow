@@ -87,6 +87,19 @@ describe('Thai mode', () => {
     expect(engine.usedToday(once, W[2].id, T)).toBe(once);
     vi.unstubAllGlobals();
   });
+  it('adds two built numbers to the daily round once eleven is met', async () => {
+    const { engine, words } = await load();
+    const T = 500, eleven = words.WORDS.find((w) => w.he === 'אחת עשרה')!;
+    const met = { ...engine.freshWord(), met: T - 3, r: { ...engine.freshMetric(), box: 2, due: T + 3, ok: 2, last: T - 1 } };
+    const before = engine.buildPlan({ ...engine.initialState(), onboarded: true, words: { [words.WORDS[0].id]: met } }, T);
+    expect(before.steps.some((s) => s.kind === 'num')).toBe(false);
+    const plan = engine.buildPlan({ ...engine.initialState(), onboarded: true, words: { [eleven.id]: met } }, T);
+    const nums = plan.steps.filter((s) => s.kind === 'num');
+    expect(nums).toHaveLength(2);
+    for (const s of nums) expect(s.id).toMatch(/^n(read|ear):\d+$/);
+    expect(engine.repairPlans({ ...engine.initialState(), plan }).plan).toBe(plan);
+    vi.unstubAllGlobals();
+  });
   it('never plans a spelling exercise', async () => {
     const { engine, words } = await load();
     expect(words.WORDS).toHaveLength(THAI_WORDS.length);
