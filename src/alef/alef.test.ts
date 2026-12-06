@@ -247,3 +247,11 @@ describe('short reviews and a long review day', () => {
   });
 });
 
+
+describe('opening a lesson from the progress screen', () => {
+  it('meets a later letter out of order', () => {
+    const later = LETTERS[LETTERS.length - 1].id, plan = buildPlan(initial(''), 100, { open: later });
+    expect(plan.steps[0]).toMatchObject({ t: 'meet', id: later });
+    expect(plan.steps.every((s) => s.id === later && validStep(s))).toBe(true);
+  });
+});

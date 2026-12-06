@@ -121,3 +121,11 @@ describe('capital I as the little ones learn it', async () => {
     expect(renderToStaticMarkup(createElement(EnText, { text: 'CAT' }))).toBe('CAT');
   });
 });
+
+describe('opening a lesson from the progress screen', () => {
+  it('meets a later letter out of order', () => {
+    const later = ABC[ABC.length - 1].id, plan = buildPlan(initial(''), 100, { open: later });
+    expect(plan.steps[0]).toMatchObject({ t: 'meet', id: later });
+    expect(plan.steps.every((s) => s.id === later)).toBe(true);
+  });
+});

@@ -94,7 +94,7 @@ export function AlefApp() {
     return () => { root.classList.remove('a-lock'); document.removeEventListener('touchmove', stop); };
   }, [inSession, order]);
   const start = (o: PlanOptions = {}) => {
-    update((s) => { const open = !!s.plan && !s.plan.extra && s.plan.day === today && s.plan.at < s.plan.steps.length; if (open && !o.bonus && !o.extra && !o.warm && !o.boost && !o.focus) return s; return { ...s, plan: buildPlan(s, today, o) }; });
+    update((s) => { const open = !!s.plan && !s.plan.extra && s.plan.day === today && s.plan.at < s.plan.steps.length; if (open && !o.bonus && !o.extra && !o.warm && !o.boost && !o.focus && !o.open) return s; return { ...s, plan: buildPlan(s, today, o) }; });
     setInSession(true);
   };
   if (words) return <WordsTrack lang="he" met={new Set(Object.keys(st.letters))} sound={st.settings.sound} onSeconds={onSeconds} onExit={() => setWords(false)} />;
@@ -102,7 +102,7 @@ export function AlefApp() {
   if (inSession && st.plan) return <Session st={st} update={update} onExit={() => setInSession(false)} onMore={start} />;
   return (
     <div className="app">
-      <main className="page">{tab === 'home' ? <Home st={st} today={today} onStart={start} onProgress={() => setTab('progress')} onSettings={() => setSettings(true)} onOrder={() => setOrder(true)} onWords={() => setWords(true)} /> : <Progress st={st} onFocus={(id) => start({ focus: id })} />}</main>
+      <main className="page">{tab === 'home' ? <Home st={st} today={today} onStart={start} onProgress={() => setTab('progress')} onSettings={() => setSettings(true)} onOrder={() => setOrder(true)} onWords={() => setWords(true)} /> : <Progress st={st} onFocus={(id) => start({ focus: id })} onOpen={(id) => start({ open: id })} />}</main>
       <nav className="nav" aria-label="ניווט">
         {([['home', 'בית'], ['progress', 'התקדמות']] as const).map(([k, label]) => <button key={k} type="button" className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}>{label}</button>)}
         <SummaryTab name={st.name} />
@@ -231,7 +231,7 @@ const STAGE = ['מעבר על מקווקו', 'כתיבה ליד דוגמה', 'כ
 const share = ([ok, bad]: [number, number]) => (ok + bad ? `${ok} מתוך ${ok + bad} נכון` : 'עוד לא תורגל');
 
 /** What was learned, what is hard and why, letter by letter. */
-function Progress({ st, onFocus }: { st: AState; onFocus: (id: string) => void }) {
+function Progress({ st, onFocus, onOpen }: { st: AState; onFocus: (id: string) => void; onOpen: (id: string) => void }) {
   const [shown, setShown] = useState<string | null>(null);
   const l = shown ? LETTER[shown] : null, k = shown ? st.letters[shown] : undefined;
   const of = (s: Status) => LETTERS.filter((x) => statusOf(st, x.id) === s);
@@ -262,7 +262,8 @@ function Progress({ st, onFocus }: { st: AState; onFocus: (id: string) => void }
             {topMix(k).length > 0 && <li><span>מתבלבל עם</span><b>{topMix(k).map((c) => LETTER[c].name).join(', ')}</b></li>}
           </ul>
         ) : <p className="small muted">האות הזאת עוד לא נלמדה.</p>}
-        {k && <button type="button" className="cta" onClick={() => onFocus(l.id)}>חזרה ממוקדת על {l.name}</button>}
+        {k ? <button type="button" className="cta" onClick={() => onFocus(l.id)}>חזרה ממוקדת על {l.name}</button>
+          : <button type="button" className="cta" onClick={() => onOpen(l.id)}>ללמוד עכשיו את {l.name}</button>}
       </div></div>}
     </>
   );

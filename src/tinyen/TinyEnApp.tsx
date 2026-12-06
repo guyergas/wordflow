@@ -59,14 +59,14 @@ export function TinyEnApp() {
     return () => { root.classList.remove('a-lock'); document.removeEventListener('touchmove', stop); };
   }, [inSession]);
   const start = (o: PlanOptions = {}) => {
-    update((s) => { const open = !!s.plan && !s.plan.extra && s.plan.day === today && s.plan.at < s.plan.steps.length; return open && !o.bonus && !o.warm && !o.boost && !o.focus ? s : { ...s, plan: buildPlan(s, today, o) }; });
+    update((s) => { const open = !!s.plan && !s.plan.extra && s.plan.day === today && s.plan.at < s.plan.steps.length; return open && !o.bonus && !o.warm && !o.boost && !o.focus && !o.open ? s : { ...s, plan: buildPlan(s, today, o) }; });
     setInSession(true);
   };
   if (words) return <WordsTrack lang="en" met={new Set(Object.keys(st.letters))} sound={st.settings.sound} onSeconds={onSeconds} onExit={() => setWords(false)} />;
   if (inSession && st.plan) return <Session st={st} update={update} onExit={() => setInSession(false)} />;
   return (
     <div className="app">
-      <main className="page">{tab === 'home' ? <Home st={st} today={today} onStart={start} onProgress={() => setTab('progress')} onSettings={() => setSettings(true)} onWords={() => setWords(true)} /> : <Progress st={st} onFocus={(id) => start({ focus: id })} />}</main>
+      <main className="page">{tab === 'home' ? <Home st={st} today={today} onStart={start} onProgress={() => setTab('progress')} onSettings={() => setSettings(true)} onWords={() => setWords(true)} /> : <Progress st={st} onFocus={(id) => start({ focus: id })} onOpen={(id) => start({ open: id })} />}</main>
       <nav className="nav" aria-label="ניווט">
         {([['home', 'בית'], ['progress', 'התקדמות']] as const).map(([k, label]) => <button key={k} type="button" className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}>{label}</button>)}
         <SummaryTab name={st.name} />
@@ -133,7 +133,7 @@ const STATUS: { key: Status; title: string; note: string }[] = [
 const STAGE = ['מעבר על מקווקו', 'כתיבה ליד דוגמה', 'מהזיכרון ולבד', 'כתיבה לבד'];
 const share = ([g, b]: [number, number]) => (g + b ? `${g} מתוך ${g + b} נכון` : 'עוד לא תורגל');
 
-function Progress({ st, onFocus }: { st: EState; onFocus: (id: string) => void }) {
+function Progress({ st, onFocus, onOpen }: { st: EState; onFocus: (id: string) => void; onOpen: (id: string) => void }) {
   const [shown, setShown] = useState<string | null>(null);
   const l = shown ? LETTER[shown] : null, k = shown ? st.letters[shown] : undefined;
   const of = (x: Status) => ABC.filter((v) => statusOf(st, v.id) === x);
@@ -157,7 +157,8 @@ function Progress({ st, onFocus }: { st: EState; onFocus: (id: string) => void }
         <div className="a-board t-show"><Art key={l.id} id={l.id} draw arrows /></div>
         <div className="e-show-words">{wordsOf(l.id).map((w) => <button key={w[0]} type="button" onClick={() => say(en(w[0]))}><i aria-hidden="true">{w[1]}</i><span dir="ltr">{w[0]}</span></button>)}</div>
         {k ? <ul className="a-facts"><li><span>זיהוי</span><b>{share(k.ok)}</b></li><li><span>כתיבה</span><b>{share(k.wrote)}</b></li><li><span>שלב הכתיבה</span><b>{STAGE[Math.min(3, k.write.box)]}</b></li>{topMisses(k).length > 0 && <li><span>מתבלבל עם</span><b dir="ltr">{topMisses(k).join(', ')}</b></li>}</ul> : <p className="small muted">האות הזאת עוד לא נלמדה.</p>}
-        {k && <button type="button" className="cta" onClick={() => onFocus(l.id)}>חזרה ממוקדת על <bdi dir="ltr"><EnText text={l.id} /></bdi></button>}
+        {k ? <button type="button" className="cta" onClick={() => onFocus(l.id)}>חזרה ממוקדת על <bdi dir="ltr"><EnText text={l.id} /></bdi></button>
+          : <button type="button" className="cta" onClick={() => onOpen(l.id)}>ללמוד עכשיו את <bdi dir="ltr"><EnText text={l.id} /></bdi></button>}
       </div></div>}
     </>
   );

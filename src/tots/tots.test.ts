@@ -128,3 +128,12 @@ describe('exercises', () => {
     expect(answerChoices(0, 0, 3, () => 0.1)).toContain(0);
   });
 });
+
+describe('opening a lesson from the progress screen', () => {
+  it('meets a later skill out of order, and counts it as real learning', () => {
+    const later = SKILLS[SKILLS.length - 1].id, plan = buildPlan(initial(''), 100, { open: later });
+    expect(plan.steps[0]).toMatchObject({ t: 'meet', id: later });
+    expect(plan.steps.every((s) => s.id === later)).toBe(true);
+    expect(plan.extra).toBeUndefined();
+  });
+});

@@ -59,13 +59,13 @@ export function TotsApp() {
     return () => { root.classList.remove('a-lock'); document.removeEventListener('touchmove', stop); };
   }, [inSession]);
   const start = (o: PlanOptions = {}) => {
-    update((s) => { const open = !!s.plan && !s.plan.extra && s.plan.day === today && s.plan.at < s.plan.steps.length; return open && !o.bonus && !o.warm && !o.boost && !o.focus ? s : { ...s, plan: buildPlan(s, today, o) }; });
+    update((s) => { const open = !!s.plan && !s.plan.extra && s.plan.day === today && s.plan.at < s.plan.steps.length; return open && !o.bonus && !o.warm && !o.boost && !o.focus && !o.open ? s : { ...s, plan: buildPlan(s, today, o) }; });
     setInSession(true);
   };
   if (inSession && st.plan) return <Session st={st} update={update} onExit={() => setInSession(false)} />;
   return (
     <div className="app">
-      <main className="page">{tab === 'home' ? <Home st={st} today={today} onStart={start} onProgress={() => setTab('progress')} onSettings={() => setSettings(true)} /> : <Progress st={st} onFocus={(id) => start({ focus: id })} />}</main>
+      <main className="page">{tab === 'home' ? <Home st={st} today={today} onStart={start} onProgress={() => setTab('progress')} onSettings={() => setSettings(true)} /> : <Progress st={st} onFocus={(id) => start({ focus: id })} onOpen={(id) => start({ open: id })} />}</main>
       <nav className="nav" aria-label="ניווט">
         {([['home', 'בית'], ['progress', 'התקדמות']] as const).map(([k, label]) => <button key={k} type="button" className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}>{label}</button>)}
         <SummaryTab name={st.name} />
@@ -134,7 +134,7 @@ const STATUS: { key: Status; title: string; note: string }[] = [
 const WRITE_STAGE = ['מעבר על מקווקו', 'כתיבה ליד דוגמה', 'מהזיכרון ולבד', 'כתיבה לבד'];
 const share = ([ok, bad]: [number, number]) => (ok + bad ? `${ok} מתוך ${ok + bad} נכון` : 'עוד לא תורגל');
 
-function Progress({ st, onFocus }: { st: TState; onFocus: (id: string) => void }) {
+function Progress({ st, onFocus, onOpen }: { st: TState; onFocus: (id: string) => void; onOpen: (id: string) => void }) {
   const [shown, setShown] = useState<string | null>(null);
   const s = shown ? SKILL[shown] : null, k = shown ? st.skills[shown] : undefined;
   const of = (x: Status) => SKILLS.filter((v) => statusOf(st, v.id) === x);
@@ -163,7 +163,8 @@ function Progress({ st, onFocus }: { st: TState; onFocus: (id: string) => void }
             {topMisses(k).length > 0 && <li><span>טעויות נפוצות</span><b dir="ltr">{topMisses(k).join(', ')}</b></li>}
           </ul>
         ) : <p className="small muted">עוד לא למדנו את זה.</p>}
-        {k && <button type="button" className="cta" onClick={() => onFocus(s.id)}>חזרה ממוקדת על {s.kind === 'num' ? <bdi dir="ltr">{s.n}</bdi> : s.title}</button>}
+        {k ? <button type="button" className="cta" onClick={() => onFocus(s.id)}>חזרה ממוקדת על {s.kind === 'num' ? <bdi dir="ltr">{s.n}</bdi> : s.title}</button>
+          : <button type="button" className="cta" onClick={() => onOpen(s.id)}>ללמוד עכשיו: {s.title}</button>}
       </div></div>}
     </>
   );
