@@ -5,7 +5,11 @@ import { reward } from '../hearts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { pushProgress } from '../progressSync';
 import { COURSE_INFO, STORAGE_KEY, USER_NAME, userKey } from '../course';
-import { shortParagraphs } from './kit';
+import { isCodeBlock, shortParagraphs } from './kit';
+import { LABS } from './labs';
+
+/** Text with {{code}} shown left to right. */
+const code = (s: string) => s.split(/\{\{([\s\S]*?)\}\}/).map((x, i) => (i % 2 ? <code key={i} className="k-inline" dir="ltr">{x}</code> : x));
 import { pushWin } from '../wins';
 import { sfx } from '../platform';
 import { readCourses } from '../summary';
@@ -194,13 +198,13 @@ function Quiz({ q, sound, onAnswer, onNext, label, tools, onWrong }: { q: QuizQ;
   return (
     <div className="q">
       {label && <span className="m-chip-hi center">{label}</span>}
-      <p className="m-prompt">{question}</p>
+      <p className="m-prompt">{code(question)}</p>
       {tried.length > 0 && !picked && <div className="feedback soft" role="status"><b>לא בדיוק.</b><span>כדאי לחזור לקטע, למצוא את המקום המתאים ולנסות שוב.</span></div>}
       {tools}
       <div className="answers">
-        {options.map((o) => <button key={o} type="button" disabled={tried.includes(o)} className={`ans k-ans ${picked && o === right ? 'right' : ''} ${(picked === o && o !== right) || tried.includes(o) ? 'wrong' : ''}`} onClick={() => pick(o)}>{o}</button>)}
+        {options.map((o) => <button key={o} type="button" disabled={tried.includes(o)} className={`ans k-ans ${picked && o === right ? 'right' : ''} ${(picked === o && o !== right) || tried.includes(o) ? 'wrong' : ''}`} onClick={() => pick(o)}>{code(o)}</button>)}
       </div>
-      {picked && <div className={`feedback ${picked === right ? 'good k-why' : 'soft'}`} role="status"><b>{picked === right ? 'נכון!' : 'לא הפעם.'}</b>{why && <span>{why}</span>}<button type="button" className="btn-next" onClick={onNext}>{g('ממשיכות', 'ממשיכים')}</button></div>}
+      {picked && <div className={`feedback ${picked === right ? 'good k-why' : 'soft'}`} role="status"><b>{picked === right ? 'נכון!' : 'לא הפעם.'}</b>{why && <span>{code(why)}</span>}<button type="button" className="btn-next" onClick={onNext}>{g('ממשיכות', 'ממשיכים')}</button></div>}
     </div>
   );
 }
@@ -228,7 +232,7 @@ const textSize = () => { try { return Number(localStorage.getItem(userKey('textS
 function Text({ lesson, marks = false }: { lesson: Lesson; marks?: boolean }) {
   const [size, setSize] = useState(textSize);
   const change = (by: number) => { const next = Math.max(14, Math.min(28, size + by)); setSize(next); try { localStorage.setItem(userKey('textSize'), String(next)); } catch { /* this visit only */ } };
-  return <div className="k-text" style={{ fontSize: size }}><div className="k-size" role="group" aria-label="גודל הטקסט"><button type="button" aria-label="הקטנת הטקסט" disabled={size <= 14} onClick={() => change(-2)}>א−</button><button type="button" aria-label="הגדלת הטקסט" disabled={size >= 28} onClick={() => change(2)}>א+</button></div>{shortParagraphs(lesson.text).map((t, i) => <p key={i}>{t.split(/\[\[|\]\]/).map((part, j) => (marks && j % 2 ? <mark key={j} className="k-mark">{part}</mark> : part))}</p>)}</div>;
+  return <div className="k-text" style={{ fontSize: size }}><div className="k-size" role="group" aria-label="גודל הטקסט"><button type="button" aria-label="הקטנת הטקסט" disabled={size <= 14} onClick={() => change(-2)}>א−</button><button type="button" aria-label="הגדלת הטקסט" disabled={size >= 28} onClick={() => change(2)}>א+</button></div>{shortParagraphs(lesson.text).map((t, i) => (isCodeBlock(t) ? <pre key={i} className="k-code" dir="ltr"><code>{t.slice(2, -2).replace(/^\n|\n$/g, '')}</code></pre> : <p key={i}>{t.split(/\[\[|\]\]/).map((part, j) => (marks && j % 2 ? <mark key={j} className="k-mark">{code(part)}</mark> : <span key={j}>{code(part)}</span>))}</p>))}</div>;
 }
 
 /** Questions on lessons already read. The text is closed, a tap away. A wrong answer sends her back to it, with no answer shown. */
@@ -282,7 +286,7 @@ function LessonView({ lesson, wiki, sound, onDone }: { lesson: Lesson; wiki: boo
   useEffect(() => { writeSpot({ id: lesson.id, stage, i, score: score.current, miss: miss.current }); }, [lesson.id, stage, i]);
   const [reread, setReread] = useState(false);
   // Key sentences are in yellow on the first reading only. Back from a question, she looks for the answer herself.
-  if (stage === 'read') return <div className="q"><span className="m-chip-hi center">{LEVEL[lesson.level]}</span><h1 className="k-title">{lesson.title}</h1>{lesson.text.includes('[[') && <p className="small muted center">במרקר הצהוב: המשפטים החשובים בקטע</p>}<Text lesson={lesson} marks /><div className="grow" /><button type="button" className="cta" onClick={() => setStage('q')}>קראתי</button></div>;
+  if (stage === 'read') return <div className="q"><span className="m-chip-hi center">{LEVEL[lesson.level]}</span><h1 className="k-title">{lesson.title}</h1>{lesson.text.includes('[[') && <p className="small muted center">במרקר הצהוב: המשפטים החשובים בקטע</p>}<Text lesson={lesson} marks />{lesson.lab && LABS[lesson.lab] && (() => { const Lab = LABS[lesson.lab!]; return <Lab />; })()}<div className="grow" /><button type="button" className="cta" onClick={() => setStage('q')}>קראתי</button></div>;
   if (stage === 'q') return (
     <div className="k-wrap" key={i}>
       <Quiz q={lesson.qs[i]} sound={sound} label={`שאלה ${i + 1} מתוך ${lesson.qs.length}`} onAnswer={(ok) => { if (ok) score.current++; else miss.current.push(i); }} onNext={() => { setReread(false); if (i + 1 < lesson.qs.length) setI(i + 1); else setStage('end'); }}
@@ -293,7 +297,7 @@ function LessonView({ lesson, wiki, sound, onDone }: { lesson: Lesson; wiki: boo
   return (
     <div className="q">
       <span className="m-chip-hi center">מה לקחת מכאן</span>
-      <p className="k-idea">{lesson.idea}</p>
+      <p className="k-idea">{code(lesson.idea)}</p>
       {!passes(score.current, lesson.qs.length) && <div className="feedback soft k-again" role="status"><b>השיעור עוד לא עבר את הרף</b><span>ענית נכון בניסיון הראשון על {score.current} מתוך {lesson.qs.length} שאלות. כדי לעבור לנושא הבא צריך {needed(lesson.qs.length)}. אפשר לנסות שוב מיד, כמה פעמים שרוצים. כדאי לקרוא לאט ולחפש את התשובה בקטע לפני שעונים.</span></div>}
       <section className="card"><h3>שלושה דברים לזכור</h3><ul className="k-sum">{summaryOf(lesson).map((x) => <li key={x}>{x}</li>)}</ul></section>
       {wiki && <a className="link center-block" href={`https://he.wikipedia.org/wiki/${encodeURIComponent(lesson.wiki.replace(/ /g, '_'))}`} target="_blank" rel="noreferrer">רוצה לדעת עוד? בוויקיפדיה</a>}

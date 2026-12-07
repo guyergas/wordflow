@@ -7,12 +7,14 @@ import { shortParagraphs } from './kit';
 import { LESSONS } from './lessons';
 import { guessable } from './answer-length';
 import { AFTER, ORDER } from './order';
+import { CS } from './cs';
+import { LABS } from './labs';
 
 const T = 20000;
 describe('lesson bank', () => {
   it('each knowledge course has lessons at every level', () => {
     const list = COURSES.filter((c) => c.knowledge);
-    expect(list).toHaveLength(10);
+    expect(list).toHaveLength(11);
     for (const c of list) { const l = lessonsOf(c.id); expect(l.length, c.id).toBeGreaterThanOrEqual(30); expect(new Set(l.map((x) => x.level)).size, c.id).toBe(3); }
   });
   it('each listed course order holds every lesson once, and lessons come after the ones they refer to', () => {
@@ -27,6 +29,19 @@ describe('lesson bank', () => {
   it('lessons at the full standard cannot be guessed by answer length', () => {
     // Older lessons are fixed a few at a time (docs/answer-length.md); a lesson written or lengthened to about 1,000 words must already pass.
     for (const l of LESSONS) if (l.text.split(/\s+/).length >= 950) expect(guessable(l), `${l.id}: run npx tsx scripts/answer-length.ts`).toBe(false);
+  });
+  it('computer science: drafts are for Guy only, and a written lesson is full and has its lab', () => {
+    for (const l of CS) {
+      if (l.only) { expect(l.only, l.id).toEqual(['guy']); continue; }
+      expect(l.text.split(/\s+/).length, l.id).toBeGreaterThanOrEqual(400);
+      expect(l.qs.length, l.id).toBeGreaterThanOrEqual(10);
+      if (l.lab) expect(LABS[l.lab], `${l.id}: lab ${l.lab}`).toBeDefined();
+    }
+    const firstDraft = CS.findIndex((l) => l.only);
+    if (firstDraft >= 0) expect(CS.slice(firstDraft).every((l) => l.only), 'lessons are written in order').toBe(true);
+  });
+  it('a code block stays one paragraph, with its lines', () => {
+    expect(shortParagraphs('שורה ראשונה.\n\n{{x = 5\nprint(x)}}\n\nסוף.')).toEqual(['שורה ראשונה.', '{{x = 5\nprint(x)}}', 'סוף.']);
   });
   it('short paragraphs keep every word and every mark whole', () => {
     for (const l of LESSONS) {

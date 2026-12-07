@@ -1,0 +1,6 @@
+// Interactive exercises for knowledge lessons, by the name in a lesson's `lab`. Each is a small React component
+// with no props that keeps its own state; it is shown under the lesson's text, before the questions.
+// Computer science labs are written one at a time with their lesson (see docs/cs-course.md).
+import type { ComponentType } from 'react';
+
+export const LABS: Record<string, ComponentType> = {};

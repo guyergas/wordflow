@@ -863,3 +863,7 @@ html, body { touch-action: pan-x pan-y; }
 .num-answer b { font-size: 1.3rem; }
 .num-answer span { opacity: .7; }
 .speak.big { width: 96px; height: 96px; margin: 24px auto 0; }
+
+/* Code in knowledge lessons (the computer science course): always left to right. */
+.k-code { direction: ltr; text-align: left; justify-self: stretch; margin: 0; padding: 12px 14px; border-radius: 12px; background: #1e2433; color: #e8ecf4; font: 15px/1.6 ui-monospace, Menlo, Consolas, monospace; overflow-x: auto; white-space: pre; }
+.k-inline { direction: ltr; unicode-bidi: isolate; padding: 0 .3em; border-radius: 6px; background: var(--line); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .92em; }

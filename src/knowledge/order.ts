@@ -1,6 +1,6 @@
 // The order in which each knowledge course is taught (the parent's request): basics before what builds on them, related topics together.
 // A lesson that refers to another lesson (״בשיעור על...״) must come after it; the tests check every course lists all its lessons once.
-// econ is not listed: its order is the order of src/knowledge/econ.ts.
+// econ and cs are not listed: their order is the order of src/knowledge/econ.ts and src/knowledge/cs.ts.
 import type { CourseId } from '../course';
 
 const list = (s: string) => s.trim().split(/\s+/);

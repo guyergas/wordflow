@@ -1,7 +1,11 @@
 import { CourseId } from '../course';
 
 export type QuizQ = [question: string, right: string, wrong: string[], why: string];
-export interface Lesson { id: string; course: CourseId; level: 0 | 1 | 2; title: string; wiki: string; text: string; idea: string; qs: QuizQ[]; keys: QuizQ[]; only?: string[] }
+/** `lab`: an interactive exercise from src/knowledge/labs, shown under the text. */
+export interface Lesson { id: string; course: CourseId; level: 0 | 1 | 2; title: string; wiki: string; text: string; idea: string; qs: QuizQ[]; keys: QuizQ[]; only?: string[]; lab?: string }
+
+/** Code in a text, question or answer is written {{like this}}, left to right. A paragraph that is all code is a code block. */
+export const isCodeBlock = (para: string) => para.startsWith('{{') && para.endsWith('}}');
 export const L = (course: CourseId, id: string, level: 0 | 1 | 2, title: string, wiki: string, text: string, idea: string, qs: QuizQ[], keys: QuizQ[]): Lesson => ({ id: `${course}.${id}`, course, level, title, wiki, text, idea, qs, keys });
 type Rest = Parameters<typeof L> extends [CourseId, ...infer R] ? R : never;
 export const bind = (c: CourseId) => (...a: Rest): Lesson => L(c, ...a);
@@ -10,6 +14,7 @@ export const bind = (c: CourseId) => (...a: Rest): Lesson => L(c, ...a);
 export function shortParagraphs(text: string, words = 32): string[] {
   const out: string[] = [];
   for (const para of text.split('\n\n')) {
+    if (isCodeBlock(para.trim())) { out.push(para.trim()); continue; }
     const sentences = para.match(/(\[\[[\s\S]*?\]\]|[^[]|\[(?!\[))+?(?:[.?!]״?(?=\s|$)|$)(?:\]\])?/g)?.map((x) => x.trim()).filter(Boolean) ?? [para];
     let now = '';
     for (const x of sentences) {
