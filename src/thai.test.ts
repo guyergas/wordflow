@@ -60,6 +60,18 @@ describe('Thai mode', () => {
     return { engine: await import('./engine'), words: await import('./words'), sentences: await import('./sentences') };
   };
 
+  it('puts a few phrases from met words before the new words, once', async () => {
+    const { engine, words, sentences } = await load();
+    const T = 500, met = { ...engine.freshWord(), met: T - 5, r: { ...engine.freshMetric(), box: 3, due: T + 5, ok: 3, last: T - 2 } };
+    const st = { ...engine.initialState(), onboarded: true, words: Object.fromEntries(words.WORDS.slice(0, 40).map((w) => [w.id, met])) };
+    const plan = sentences.withPhrases(st, engine.buildPlan(st, T), T, 3);
+    const at = plan.steps.findIndex((s) => s.kind === 'sent'), firstNew = plan.steps.findIndex((s) => s.part === 'new');
+    expect(plan.steps.filter((s) => s.kind === 'sent')).toHaveLength(3);
+    if (firstNew >= 0) expect(at).toBeLessThan(firstNew);
+    expect(sentences.withPhrases(st, plan, T, 3)).toBe(plan);
+    expect(engine.repairPlans({ ...st, plan }).plan).toBe(plan);
+    vi.unstubAllGlobals();
+  });
   it('forgets a reset chapter once, and keeps the rest', async () => {
     const { engine, words } = await load();
     const but = words.WORDS.find((w) => w.he === 'אבל')!, hi = words.WORDS.find((w) => w.he === 'שלום')!;
@@ -87,7 +99,7 @@ describe('Thai mode', () => {
     expect(engine.usedToday(once, W[2].id, T)).toBe(once);
     vi.unstubAllGlobals();
   });
-  it('adds two built numbers to the daily round once eleven is met', async () => {
+  it('adds four built numbers to the daily round once eleven is met', async () => {
     const { engine, words } = await load();
     const T = 500, eleven = words.WORDS.find((w) => w.he === 'אחת עשרה')!;
     const met = { ...engine.freshWord(), met: T - 3, r: { ...engine.freshMetric(), box: 2, due: T + 3, ok: 2, last: T - 1 } };
@@ -95,7 +107,7 @@ describe('Thai mode', () => {
     expect(before.steps.some((s) => s.kind === 'num')).toBe(false);
     const plan = engine.buildPlan({ ...engine.initialState(), onboarded: true, words: { [eleven.id]: met } }, T);
     const nums = plan.steps.filter((s) => s.kind === 'num');
-    expect(nums).toHaveLength(2);
+    expect(nums).toHaveLength(4);
     for (const s of nums) expect(s.id).toMatch(/^n(read|ear):\d+$/);
     expect(engine.repairPlans({ ...engine.initialState(), plan }).plan).toBe(plan);
     vi.unstubAllGlobals();

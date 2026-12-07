@@ -11,7 +11,7 @@ import { LEVELS, WORD, WORDS, Word } from './words';
 export interface Metric { box: number; due: number; flag: boolean; clear: number; ok: number; no: number; last: number }
 export interface WordState { r: Metric; s: Metric; met: number | null; assumed?: boolean }
 export type Part = 'warm' | 'boost' | 'new';
-export type Kind = 'check' | 'intro' | 'meaning' | 'reverse' | 'listen' | 'cloze' | 'match' | 'tiles' | 'gaps' | 'memo' | 'type' | 'review' | 'recall' | 'pair' | 'num';
+export type Kind = 'check' | 'intro' | 'meaning' | 'reverse' | 'listen' | 'cloze' | 'match' | 'tiles' | 'gaps' | 'memo' | 'type' | 'review' | 'recall' | 'pair' | 'num' | 'sent';
 export interface Step { part: Part; kind: Kind; id: string; ids?: string[]; retry?: boolean }
 export interface DayLog { rOk: number; rNo: number; sOk: number; sNo: number; fresh: number; done: boolean; sen?: number; sec?: number; known?: number; spelled?: number }
 export interface Plan {
@@ -45,7 +45,7 @@ export const FAST_RATE = 0.85;
 export const FAST_CAP = LEARNING_CAP + 12;
 /** Known words that are due all come back in the warm-up, up to this many. Without it older words pile up and fade. */
 export const DUE_ALL = true;
-export const warmCap = (short = false) => (IS_THAI ? (short ? 8 : 16) : short ? 6 : 12);
+export const warmCap = (short = false) => (IS_THAI ? (short ? 12 : 24) : short ? 6 : 12);
 /** Known words whose review day has come. */
 export const dueKnown = (st: State, today: number) => WORDS.filter((w) => { const s = ws(st, w.id); return isKnown(s) && s.r.due <= today; }).length;
 
@@ -129,6 +129,11 @@ export function practicePlan(st: State, today: number, count = 10, rnd: () => nu
     if (HAS_SPELLING && (e.s.s.flag || (i % 3 === 2 && e.s.r.box >= 1))) return { part: 'boost', kind: spellKind(spellLevel(e.s.s)), id: e.w.id };
     return { part: 'boost', kind: e.s.r.flag || e.s.met === today ? 'meaning' : recKind(e.s.r.box, i), id: e.w.id };
   });
+  // Thai: confused pairs and built numbers join the extra round too.
+  if (IS_THAI) {
+    for (const [a, b] of confusedPairs(st).slice(0, 2)) steps.push({ part: 'boost', kind: 'pair', id: a, ids: [a, b] });
+    if (numbersStarted(st)) for (let i = 0; i < 3; i++) steps.push({ part: 'boost', kind: 'num', id: `n${i % 2 ? 'ear' : 'read'}:${pickNumber(st.nums?.lvl ?? 0, rnd)}` });
+  }
   return { day: today, steps, at: 0, short: false, extra: true, alreadyKnown: [], newIds: [], consolidating: false, gained: { r: [], s: [] }, flagged: [] };
 }
 
@@ -159,7 +164,7 @@ export function restorePaused(st: State): State {
 
 export function buildPlan(st: State, today: number, opts: { short?: boolean; extra?: boolean; spell?: boolean; bonus?: boolean; rnd?: () => number } = {}): Plan {
   if (opts.spell) return spellingPlan(st, today);
-  if (opts.extra) return practicePlan(st, today, 10, opts.rnd);
+  if (opts.extra) return practicePlan(st, today, IS_THAI ? 30 : 10, opts.rnd);
   const rnd = opts.rnd ?? Math.random;
   const short = !!opts.short;
   const entries = WORDS.map((w) => ({ w, s: ws(st, w.id) }));
@@ -175,7 +180,7 @@ export function buildPlan(st: State, today: number, opts: { short?: boolean; ext
   const weakRec = entries
     .filter((e) => isMet(e.s) && (e.s.r.flag || (e.s.r.box < KNOWN_BOX && e.s.r.due <= today)))
     .sort((a, b) => Number(b.s.r.flag) - Number(a.s.r.flag) || a.s.r.box - b.s.r.box || a.s.r.due - b.s.r.due)
-    .slice(0, opts.bonus ? 4 : short ? 3 : 6);
+    .slice(0, opts.bonus ? 4 : IS_THAI ? (short ? 6 : 12) : short ? 3 : 6);
   weakRec.forEach((e) => used.add(e.w.id));
   const recSteps: Step[] = weakRec.map((e, i) => ({
     part: 'boost', kind: e.s.r.flag ? 'meaning' : recKind(e.s.r.box, i), id: e.w.id,
@@ -196,7 +201,7 @@ export function buildPlan(st: State, today: number, opts: { short?: boolean; ext
     if (spellSteps.length) boost.push(spellSteps.shift()!);
   }
   // Thai numbers: two built numbers a day once the numbers chapter has started (id: n<mode>:<number>).
-  if (IS_THAI && !opts.bonus && numbersStarted(st)) for (let i = 0; i < (short ? 1 : 2); i++) boost.push({ part: 'boost', kind: 'num', id: `n${i % 2 ? 'ear' : 'read'}:${pickNumber(st.nums?.lvl ?? 0, rnd)}` });
+  if (IS_THAI && !opts.bonus && numbersStarted(st)) for (let i = 0; i < (short ? 2 : 4); i++) boost.push({ part: 'boost', kind: 'num', id: `n${i % 2 ? 'ear' : 'read'}:${pickNumber(st.nums?.lvl ?? 0, rnd)}` });
   if (!opts.bonus) for (const [a, b] of confusedPairs(st, used).slice(0, short ? 1 : 2)) { used.add(a); used.add(b); boost.push({ part: 'boost', kind: 'pair', id: a, ids: [a, b] }); }
 
   // Part 1: warm-up. Words she knows, in easy formats, for quick wins.
@@ -207,7 +212,7 @@ export function buildPlan(st: State, today: number, opts: { short?: boolean; ext
   const dueNow = familiar.filter((e) => e.s.r.due <= today);
   const warmPool = DUE_ALL && !opts.bonus && dueNow.length > 4
     ? shuffle(dueNow.slice(0, warmCap(short)), rnd)
-    : shuffle(dueFirst, rnd).slice(0, short || boost.length >= 7 ? 3 : 4);
+    : shuffle(dueFirst, rnd).slice(0, IS_THAI ? (short ? 4 : 8) : short || boost.length >= 7 ? 3 : 4);
   warmPool.forEach((e) => used.add(e.w.id));
   warmPool.forEach((e, i) => steps.push({ part: 'warm', kind: warmKind(i), id: e.w.id }));
   const pairs = opts.bonus ? [] : shuffle(familiar.filter((e) => !used.has(e.w.id)), rnd).slice(0, 4).map((e) => e.w.id);
@@ -537,7 +542,7 @@ export function resetLevels(st: State, name: string, levels: number[]): State {
 /** A saved round can name a word that a later version replaced. Those steps go, and the round carries on from the same place. */
 function repairOne(plan: Plan): Plan | null {
   const ok = (id: string) => !!WORD[id];
-  const fine = (s: Step) => s.kind === 'num' || (ok(s.id) && (s.ids ?? []).every(ok));
+  const fine = (s: Step) => s.kind === 'num' || s.kind === 'sent' || (ok(s.id) && (s.ids ?? []).every(ok));
   if (plan.steps.every(fine) && plan.newIds.every(ok) && plan.alreadyKnown.every(ok) && plan.flagged.every(ok) && plan.gained.r.every(ok) && plan.gained.s.every(ok)) return plan;
   const steps = plan.steps.filter(fine);
   if (!steps.length) return null;

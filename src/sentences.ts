@@ -1,5 +1,5 @@
 // Useful everyday sentences, with a check of which words in each one she already knows.
-import { dayLog, isKnown, Metric, State, ws, freshMetric, grade, spellKind } from './engine';
+import { dayLog, isKnown, Metric, Plan, State, Step, ws, freshMetric, grade, spellKind } from './engine';
 import { IS_THAI } from './course';
 import { THAI_SENTENCES, THAI_TOPICS } from './thai';
 import { WORDS, Word } from './words';
@@ -774,3 +774,13 @@ export function recordSentence(st: State, id: string, correct: boolean, today: n
 }
 /** Understanding first, then building from Hebrew, then building by ear. */
 export const sentenceKind = (m: Metric): 'meaning' | 'build' | 'ear' => (m.box <= 0 ? 'meaning' : spellKind(m.box) === 'type' ? 'ear' : 'build');
+
+/** Thai: a few whole phrases join the round after the boost, from words already met. */
+export function withPhrases(st: State, plan: Plan, today: number, count: number): Plan {
+  if (!IS_THAI || plan.steps.some((s) => s.kind === 'sent')) return plan;
+  const phrases = sentencePlan(st, today, count).map((s): Step => ({ part: 'boost', kind: 'sent', id: s.id }));
+  if (!phrases.length) return plan;
+  const at = plan.steps.findIndex((s, i) => i >= plan.at && s.part === 'new');
+  const cut = at < 0 ? plan.steps.length : at;
+  return { ...plan, steps: [...plan.steps.slice(0, cut), ...phrases, ...plan.steps.slice(cut)] };
+}

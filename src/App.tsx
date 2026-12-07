@@ -12,7 +12,7 @@ import {
 } from './engine';
 import { THAI_HOOKS } from './thaiHooks';
 import { nearNumbers, nearSayings, NUMBER_LEVELS, NUMBER_RULES, pickNumber, thaiNumber } from './thaiNumbers';
-import { metricOf, readyCount, recordSentence, Sentence, SENTENCES, sentenceKind, sentencePlan, sentencesKnown, tokens, TOPICS, unknownWords } from './sentences';
+import { withPhrases, metricOf, readyCount, recordSentence, Sentence, SENTENCES, sentenceKind, sentencePlan, sentencesKnown, tokens, TOPICS, unknownWords } from './sentences';
 import { COURSE_ID, COURSES, HAS_SPELLING, IS_THAI, USER_NAME, x } from './course';
 import { SummaryTab, TodayPlan } from './summaryUi';
 import { EnglishReading } from './englishReading';
@@ -109,8 +109,8 @@ export function App() {
     update((raw) => {
       const s = restorePaused(raw);
       const unfinished = !!s.plan && s.plan.day === today && s.plan.at < s.plan.steps.length;
-      if (opts.extra) return { ...s, plan: buildPlan(s, today, opts), paused: unfinished ? s.plan : null };
-      return unfinished && !opts.short ? s : { ...s, plan: buildPlan(s, today, opts) };
+      if (opts.extra) return { ...s, plan: withPhrases(s, buildPlan(s, today, opts), today, opts.extra ? 4 : 3), paused: unfinished ? s.plan : null };
+      return unfinished && !opts.short ? s : { ...s, plan: withPhrases(s, buildPlan(s, today, opts), today, opts.short ? 1 : 3) };
     });
     setInSession(true);
   };
@@ -371,7 +371,7 @@ function Session({ st, update, onExit, onMore, onMoreNew }: { st: State; update:
   if (step.part !== shownPart) return <Interlude key={step.part} st={st} plan={plan} part={step.part} onGo={() => setShownPart(step.part)} onExit={onExit} />;
 
   const onResult = (correct: boolean, meta: { chosen?: string; wrongAt?: number[] } = {}) => {
-    if (step.kind === 'num') { setCombo((c) => (correct ? c + 1 : 0)); return; }
+    if (step.kind === 'num' || step.kind === 'sent') { if (step.kind === 'sent' && !step.retry) update((x) => recordSentence(x, step.id, correct, today)); setCombo((c) => (correct ? c + 1 : 0)); return; }
     const spelling = ['tiles', 'gaps', 'memo', 'type'].includes(step.kind);
     if (!step.retry) {
       update((s) => spelling
@@ -454,6 +454,8 @@ function Exercise(p: ExProps) {
     case 'intro': return <Intro {...p} />;
     case 'match': return <Match {...p} />;
     case 'recall': return <Recall {...p} />;
+    case 'sent': { const sn = SENTENCE[p.step.id]; if (!sn) return null; const k = sentenceKind(metricOf(p.st, sn.id));
+      return k === 'meaning' ? <SentenceMeaning st={p.st} s={sn} onResult={p.onResult} onNext={p.onNext} /> : <SentenceBuild st={p.st} s={sn} ear={k === 'ear' && canSpeak()} onResult={p.onResult} onNext={p.onNext} />; }
     case 'num': { const [mode, n] = p.step.id.slice(1).split(':'); return <NumberQ st={p.st} n={+n} kind={mode === 'ear' && canSayThai(thaiNumber(+n).th) ? 'ear' : 'read'} onResult={p.onResult} onNext={p.onNext} />; }
     case 'tiles': case 'gaps': return <TileSpell {...p} />;
     case 'memo': case 'type': return <TypeSpell {...p} />;
@@ -1191,6 +1193,7 @@ function Settings({ st, update, onClose }: { st: State; update: Update; onClose:
   );
 }
 
+const SENTENCE: Record<string, Sentence> = Object.fromEntries(SENTENCES.map((s) => [s.id, s]));
 // ---------- Thai numbers ----------
 type NumKind = 'read' | 'ear' | 'say';
 const NUM_COUNT = 12;
