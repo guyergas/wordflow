@@ -124,6 +124,13 @@ export async function createFamily(name: string, parent: { name: string; she: bo
   return fid;
 }
 
+/** Removes a family with its people and everything they learned. The first family can never be removed. */
+export async function deleteFamily(fid: string) {
+  // A bad id would point the address at another family, or at all of them.
+  if (!validFamily(fid) || fid === FIRST_FAMILY) throw new Error('family');
+  await send(`${dbUrl()}/families/${fid}.json`, 'DELETE');
+}
+
 export async function listFamilies(): Promise<{ id: string; name: string; people: number }[]> {
   const ids = Object.keys((await json<Record<string, true> | null>(`${dbUrl()}/families.json?shallow=true`)) ?? {});
   const metas = await Promise.all(ids.map((id) => json<FamilyMeta | null>(`${dbUrl()}/families/${id}/meta.json`).catch(() => null)));

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { famUrl, familyId } from './db';
-import { FIRST_META, peopleOf, setupFamily } from './families';
+import { deleteFamily, FIRST_META, peopleOf, setupFamily } from './families';
 
 class Mem {
   m = new Map<string, string>();
@@ -60,6 +60,23 @@ describe('moving the first family', () => {
     vi.stubGlobal('fetch', f);
     await setupFamily();
     expect(f.mock.calls.some(([, o]) => (o as RequestInit | undefined)?.method)).toBe(false);
+  });
+});
+
+describe('deleting a family', () => {
+  it('removes only that family', async () => {
+    const f = vi.fn((_u: string, _o?: RequestInit) => ok(null));
+    vi.stubGlobal('fetch', f);
+    await deleteFamily('fabc123');
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(f.mock.calls[0][0]).toMatch(/\/families\/fabc123\.json$/);
+    expect(f.mock.calls[0][1]?.method).toBe('DELETE');
+  });
+  it('refuses the first family and a bad id', async () => {
+    const f = vi.fn(() => ok(null));
+    vi.stubGlobal('fetch', f);
+    for (const id of ['argas', '', '../x']) await expect(deleteFamily(id)).rejects.toThrow();
+    expect(f).not.toHaveBeenCalled();
   });
 });
 

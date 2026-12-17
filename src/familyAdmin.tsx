@@ -1,7 +1,8 @@
 // What a parent manages: the family's people and roles, and the invite link. Guy also opens new families.
 import { useState } from 'react';
 import { USER_ID, USERS } from './course';
-import { createFamily, deletePerson, inviteLink, listFamilies, newUserId, Person, Role, ROLES, savePerson } from './families';
+import { FIRST_FAMILY } from './db';
+import { createFamily, deleteFamily, deletePerson, inviteLink, listFamilies, newUserId, Person, Role, ROLES, savePerson } from './families';
 
 function Invite({ link, label = 'קישור הזמנה למשפחה' }: { link: string; label?: string }) {
   const [copied, setCopied] = useState(false);
@@ -93,6 +94,12 @@ export function OwnerAdmin() {
   const [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const [made, setMade] = useState<{ id: string; name: string } | null>(null);
   const [list, setList] = useState<{ id: string; name: string; people: number }[] | null>(null);
+  const [sure, setSure] = useState<string | null>(null);
+  const remove = async (id: string) => {
+    setBusy(true); setErr('');
+    try { await deleteFamily(id); setList((l) => l && l.filter((f) => f.id !== id)); setMade((m) => (m?.id === id ? null : m)); setSure(null); } catch { setErr('לא נמחקה. צריך חיבור לאינטרנט.'); }
+    setBusy(false);
+  };
   const create = async () => {
     setBusy(true); setErr('');
     try { const id = await createFamily(name.trim(), { name: parent.trim(), she }); setMade({ id, name: name.trim() }); setName(''); setParent(''); setList(null); } catch { setErr('לא נוצרה. צריך חיבור לאינטרנט.'); }
@@ -109,7 +116,11 @@ export function OwnerAdmin() {
       <button type="button" className="fa-btn main" disabled={busy || !name.trim() || !parent.trim()} onClick={create}>פתיחת משפחה</button>
       {made && <Invite link={inviteLink(made.id)} label={`הקישור למשפחת ${made.name}`} />}
       {!list && <button type="button" className="cs-link" onClick={() => { listFamilies().then(setList).catch(() => setErr('אין חיבור כרגע.')); }}>כל המשפחות והקישורים</button>}
-      {list && <ul className="fa-list">{list.map((f) => <li key={f.id}><b>{f.name}</b> <small>· {f.people} אנשים</small><code dir="ltr">{inviteLink(f.id)}</code></li>)}</ul>}
+      {list && <ul className="fa-list">{list.map((f) => <li key={f.id}><b>{f.name}</b> <small>· {f.people} אנשים</small><code dir="ltr">{inviteLink(f.id)}</code>
+        {f.id !== FIRST_FAMILY && (sure === f.id
+          ? <div className="fa-danger"><p>למחוק את משפחת {f.name} ({f.people} אנשים, <bdi>{f.id}</bdi>)? כל האנשים, ההתקדמות וזמני הלימוד יימחקו, והקישור יפסיק לעבוד. אי אפשר להחזיר.</p>{err && <p>{err}</p>}<div className="fa-actions"><button type="button" className="fa-btn danger" disabled={busy} onClick={() => remove(f.id)}>כן, למחוק</button><button type="button" className="fa-btn" disabled={busy} onClick={() => setSure(null)}>לא</button></div></div>
+          : <button type="button" className="cs-link fa-del" disabled={busy} onClick={() => { setErr(''); setSure(f.id); }}>מחיקת המשפחה</button>)}
+      </li>)}</ul>}
     </section>
   );
 }

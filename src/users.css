@@ -159,7 +159,7 @@
 .fa-roles button:disabled { opacity: .4; }
 .fa-danger { display: grid; gap: 8px; padding: 10px; border-radius: 12px; background: #fdecea; color: #7a1f16; }
 .fa-danger p { margin: 0; }
-.fa-del { justify-self: start; color: #a8322a; }
+.fa-del { justify-self: start; color: color-mix(in srgb, #e5534b 70%, var(--cs-ink)); }
 .fa-err { color: #a8322a; opacity: 1; }
 .fa-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .fa-list li { padding: 10px; border-radius: 12px; background: var(--cs-soft); }
