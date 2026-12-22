@@ -315,6 +315,7 @@ input[type=range] { width: 100%; accent-color: var(--rec); }
 .sentence-hero { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; font: 500 27px/1.3 var(--font-en); text-align: left; padding: 22px 4px; color: var(--ink); }
 .sentence-he { font-size: 26px; padding: 6px 0 0; line-height: 1.25; }
 .speak.ear { width: 90px; height: 90px; margin: 12px 0; }
+.no-hear { align-self: center; min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--ink-2); text-decoration: underline; font: inherit; font-size: 15px; }
 .hint-words { background: var(--sun-soft); border-radius: 14px; padding: 8px 12px; font-size: 14px; }
 .line { min-height: 74px; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 7px; padding: 10px; background: var(--surface); border: 2px dashed var(--line); border-radius: 16px; }
 .line.is-good { border: 2px solid var(--good); } .line.is-bad { border: 2px solid var(--spell); }

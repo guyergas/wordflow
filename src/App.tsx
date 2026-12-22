@@ -1,6 +1,6 @@
 import { SettingsSheet, Toggle } from './settingsSheet';
 import { FirstRunTop, greeting, TopBar } from './topBar';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { reward } from './hearts';
 import { Views } from './views';
 import { pushProgress } from './progressSync';
@@ -19,7 +19,7 @@ import { EnglishReading } from './englishReading';
 import { GrammarCard } from './grammar/GrammarCard';
 import { LEVELS, WORD, WORDS, Word } from './words';
 import { buildReport, drawReport, fileName, Period, toBlob } from './report';
-import { askPersistence, canSpeak, englishVoices, load, save, saveThaiRecordings, sfx, speak, speakThaiText, canSayThai } from './platform';
+import { askPersistence, canHear, cantHear, onHearing, englishVoices, load, save, saveThaiRecordings, sfx, speak, speakThaiText, canSayThai } from './platform';
 
 type Tab = 'home' | 'path' | 'progress' | 'words';
 type Update = (fn: (s: State) => State) => void;
@@ -448,15 +448,23 @@ function Interlude({ st, plan, part, onGo, onExit }: { st: State; plan: Plan; pa
 // ---------- Exercises ----------
 interface ExProps { st: State; update: Update; step: Step; today: number; onResult: (ok: boolean, m?: { chosen?: string; wrongAt?: number[] }) => void; onNext: () => void }
 
+/** Re-renders when she says she can't hear, so a listening question switches to its silent version on the spot. */
+const useHear = () => useSyncExternalStore(onHearing, canHear);
+
+function NoHear() {
+  return <button type="button" className="no-hear" onClick={cantHear}>{x('אני לא יכולה לשמוע', 'אני לא יכול לשמוע')}</button>;
+}
+
 function Exercise(p: ExProps) {
+  const hear = useHear();
   switch (p.step.kind) {
     case 'check': return <Check {...p} />;
     case 'intro': return <Intro {...p} />;
     case 'match': return <Match {...p} />;
     case 'recall': return <Recall {...p} />;
     case 'sent': { const sn = SENTENCE[p.step.id]; if (!sn) return null; const k = sentenceKind(metricOf(p.st, sn.id));
-      return k === 'meaning' ? <SentenceMeaning st={p.st} s={sn} onResult={p.onResult} onNext={p.onNext} /> : <SentenceBuild st={p.st} s={sn} ear={k === 'ear' && canSpeak()} onResult={p.onResult} onNext={p.onNext} />; }
-    case 'num': { const [mode, n] = p.step.id.slice(1).split(':'); return <NumberQ st={p.st} n={+n} kind={mode === 'ear' && canSayThai(thaiNumber(+n).th) ? 'ear' : 'read'} onResult={p.onResult} onNext={p.onNext} />; }
+      return k === 'meaning' ? <SentenceMeaning st={p.st} s={sn} onResult={p.onResult} onNext={p.onNext} /> : <SentenceBuild st={p.st} s={sn} ear={k === 'ear' && hear} onResult={p.onResult} onNext={p.onNext} />; }
+    case 'num': { const [mode, n] = p.step.id.slice(1).split(':'); return <NumberQ st={p.st} n={+n} kind={mode === 'ear' && hear && canSayThai(thaiNumber(+n).th) ? 'ear' : 'read'} onResult={p.onResult} onNext={p.onNext} />; }
     case 'tiles': case 'gaps': return <TileSpell {...p} />;
     case 'memo': case 'type': return <TypeSpell {...p} />;
     default: return <Choice {...p} />;
@@ -547,7 +555,8 @@ function highlight(text: string, word: string) {
 function Choice({ st, update, step, onResult, onNext }: ExProps) {
   const w = WORD[step.id];
   const say = useSay(st);
-  const kind: Kind = step.kind === 'listen' && !canSpeak() ? 'meaning' : step.kind === 'cloze' && !w.ex ? 'reverse' : step.kind;
+  const hear = useHear();
+  const kind: Kind = step.kind === 'listen' && !hear ? 'meaning' : step.kind === 'cloze' && !w.ex ? 'reverse' : step.kind;
   const count = step.part === 'warm' || step.part === 'new' ? 3 : 4;
   // A confused pair: the two words side by side, so the difference is what she practises.
   const opts = useMemo(() => (kind === 'pair' && step.ids ? [...step.ids].sort(() => Math.random() - 0.5).map((id) => WORD[id]) : options(st, w.id, count)), [w.id]);
@@ -573,7 +582,7 @@ function Choice({ st, update, step, onResult, onNext }: ExProps) {
     <div className="q">
       {kind === 'meaning' && <><p className="prompt">מה פירוש המילה?</p><button type="button" className={`word-hero as-btn ${longClass(w.en)}`} onClick={() => say(w.en)}><En>{w.en}</En></button></>}
       {kind === 'reverse' && <><p className="prompt">איך אומרים {x('באנגלית', 'בתאית')}?</p><div className="word-hero he">{w.he}</div></>}
-      {kind === 'listen' && <><p className="prompt">מה שמעת?</p><button type="button" className="speak big" onClick={() => say(w.en)} aria-label="השמעה"><SpeakIcon /></button>{picked && <div className="word-hero small-hero"><En>{w.en}</En></div>}</>}
+      {kind === 'listen' && <><p className="prompt">מה שמעת?</p><button type="button" className="speak big" onClick={() => say(w.en)} aria-label="השמעה"><SpeakIcon /></button>{!picked && <NoHear />}{picked && <div className="word-hero small-hero"><En>{w.en}</En></div>}</>}
       {kind === 'pair' && <><p className="prompt">שתי מילים שקל לבלבל. איזו מהן?</p><div className="word-hero he">{w.he}</div></>}
       {kind === 'cloze' && <><p className="prompt">איזו מילה משלימה את המשפט?</p><div className="cloze" dir="ltr" lang="en">{picked ? highlight(w.ex, w.en) : clozeOf(w)}</div></>}
       <div className="answers" dir={showEnglishAnswers ? 'ltr' : undefined}>
@@ -1199,6 +1208,7 @@ type NumKind = 'read' | 'ear' | 'say';
 const NUM_COUNT = 12;
 
 function NumbersSession({ st, update, onExit }: { st: State; update: Update; onExit: () => void }) {
+  const hear = useHear();
   const lvl = st.nums?.lvl ?? 0;
   const [queue, setQueue] = useState(() => Array.from({ length: NUM_COUNT }, (_, i) => ({ n: pickNumber(lvl), kind: (['read', 'ear', 'say'] as NumKind[])[i % 3], retry: false })));
   const [at, setAt] = useState(-1);
@@ -1253,7 +1263,7 @@ function NumbersSession({ st, update, onExit }: { st: State; update: Update; onE
     </div>
   );
 
-  const kind: NumKind = item!.kind === 'ear' && !canSayThai(thaiNumber(item!.n).th) ? 'read' : item!.kind;
+  const kind: NumKind = item!.kind === 'ear' && !(hear && canSayThai(thaiNumber(item!.n).th)) ? 'read' : item!.kind;
   return (
     <div className="session" key={at}>
       {top}
@@ -1281,7 +1291,7 @@ function NumberQ({ st, n, kind, onResult, onNext }: { st: State; n: number; kind
     <div className="q">
       <p className="prompt">{kind === 'ear' ? 'איזה מספר שמעת?' : kind === 'say' ? 'תגיד את המספר בקול בתאית' : 'איך אומרים את המספר?'}</p>
       {kind === 'ear'
-        ? <button type="button" className="speak big" onClick={say} aria-label="השמעה חוזרת"><SpeakIcon /></button>
+        ? <><button type="button" className="speak big" onClick={say} aria-label="השמעה חוזרת"><SpeakIcon /></button>{!picked && <NoHear />}</>
         : <div className="word-hero num-hero" dir="ltr">{n.toLocaleString('en-US')}</div>}
       <div className="grow" />
       {kind === 'say' ? (
@@ -1328,6 +1338,7 @@ function ruleFor(n: number): string {
 const clean = (t: string) => (t === 'i' ? 'I' : t.startsWith("i'") ? `I${t.slice(1)}` : t);
 
 function SentenceSession({ st, update, today, onExit }: { st: State; update: Update; today: number; onExit: () => void }) {
+  const hear = useHear();
   const [queue, setQueue] = useState<{ s: Sentence; kind: 'meaning' | 'build' | 'ear'; retry?: boolean }[]>(() =>
     sentencePlan(st, today).map((s) => ({ s, kind: sentenceKind(metricOf(st, s.id)) })));
   const [at, setAt] = useState(0);
@@ -1363,7 +1374,7 @@ function SentenceSession({ st, update, today, onExit }: { st: State; update: Upd
       </div>
       {item.kind === 'meaning'
         ? <SentenceMeaning st={st} s={item.s} onResult={result} onNext={() => setAt(at + 1)} />
-        : <SentenceBuild st={st} s={item.s} ear={item.kind === 'ear' && canSpeak()} onResult={result} onNext={() => setAt(at + 1)} />}
+        : <SentenceBuild st={st} s={item.s} ear={item.kind === 'ear' && hear} onResult={result} onNext={() => setAt(at + 1)} />}
     </div>
   );
 }
@@ -1437,6 +1448,7 @@ function SentenceBuild({ st, s, ear, onResult, onNext }: SentProps & { ear: bool
       <p className="prompt">{ear ? x('הקשיבי והרכיבי את המשפט', 'הקשב והרכב את המשפט') : x('הרכיבי את המשפט באנגלית', 'הרכב את המשפט בתאית')}</p>
       {(!ear || verdict !== null) && <div className="word-hero he sentence-he">{s.he}</div>}
       <button type="button" className={`speak ${ear ? 'big ear' : ''}`} onClick={() => say(s.en)} aria-label="השמעה"><SpeakIcon /></button>
+      {ear && verdict === null && <NoHear />}
       {!ear && <UnknownHint st={st} s={s} />}
       <div className={`line ${verdict === true ? 'is-good' : verdict === false ? 'is-bad' : ''}`} dir="ltr" lang="en">
         {placed.map((i) => <button key={i} type="button" className="chip-w set" onClick={() => { if (verdict === null) setPlaced(placed.filter((x) => x !== i)); }}>{text(i)}</button>)}

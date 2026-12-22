@@ -43,6 +43,13 @@ if (synth()) { refreshVoices(); try { synth()!.addEventListener('voiceschanged',
 
 export const englishVoices = () => { refreshVoices(); return voices; };
 export const canSpeak = () => IS_THAI || !!synth();
+
+// "I can't hear" (a public place): listening questions turn into their silent version. Memory only, so it ends when the app is reopened.
+let deaf = false;
+const hearSubs = new Set<() => void>();
+export const canHear = () => !deaf && canSpeak();
+export function cantHear() { deaf = true; try { synth()?.cancel(); } catch { /* nothing playing */ } hearSubs.forEach((f) => f()); }
+export const onHearing = (f: () => void) => { hearSubs.add(f); return () => { hearSubs.delete(f); }; };
 /** A Thai voice on the phone, for text that has no recording (such as a built number). */
 export const hasThaiVoice = () => { try { return !!synth()?.getVoices().some((o) => o.lang.toLowerCase().startsWith('th')); } catch { return false; } };
 
