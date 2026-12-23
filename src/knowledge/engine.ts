@@ -6,10 +6,10 @@ import { ORDER } from './order';
 
 export interface Metric { box: number; due: number; flag: boolean; ok: number; no: number; last: number }
 export interface LessonState { done: number; pass: boolean; ok: number; all: number; due: number; recalled?: boolean; miss?: number[] }
-export type Step = { t: 'key'; id: string } | { t: 'lesson'; id: string } | { t: 'recall'; id: string } | { t: 'review'; ids: string[]; n: number };
+export type Step = { t: 'key'; id: string } | { t: 'lesson'; id: string } | { t: 'recall'; id: string } | { t: 'review'; ids: string[]; n: number; unit?: boolean };
 export interface Plan { day: number; steps: Step[]; at: number; bonus?: boolean; extra?: boolean; practice?: boolean; seed?: number }
 export interface DayLog { fresh: number; ok: number; no: number; done: boolean; sec?: number }
-export interface KState { v: 1; name: string; onboarded: boolean; lessons: Record<string, LessonState>; keys: Record<string, Metric>; days: Record<string, DayLog>; plan: Plan | null; reviews?: number[]; settings: { sound: boolean; wiki: boolean } }
+export interface KState { v: 1; name: string; onboarded: boolean; lessons: Record<string, LessonState>; keys: Record<string, Metric>; days: Record<string, DayLog>; plan: Plan | null; reviews?: number[]; extraReviews?: number[]; settings: { sound: boolean; wiki: boolean } }
 
 const INTERVALS = [0, 1, 2, 4, 8, 16, 32, 64];
 export const SOLID = 3, KEYS_PER_DAY = 5, PASS = 2 / 3;
@@ -30,8 +30,9 @@ export const unitsOf = (c: CourseId = COURSE_ID): [string, Lesson[]][] => {
   for (const l of visible(c)) if (l.unit) units.set(l.unit, [...(units.get(l.unit) ?? []), l]);
   return [...units];
 };
+export const enrichmentOf = (c: CourseId = COURSE_ID) => unitsOf(c).flatMap(([, list]) => list);
 /** Enrichment is one sequence across its units: a lesson waits for all the ones before it to pass. One already read stays open, and a draft holds nothing back. */
-export const isLocked = (st: KState, l: Lesson, all: Lesson[] = unitsOf(l.course).flatMap(([, list]) => list)) => !st.lessons[l.id] && all.slice(0, all.findIndex((x) => x.id === l.id)).some((x) => !x.only && !st.lessons[x.id]?.pass);
+export const isLocked = (st: KState, l: Lesson, all: Lesson[] = enrichmentOf(l.course)) => !st.lessons[l.id] && all.slice(0, all.findIndex((x) => x.id === l.id)).some((x) => !x.only && !st.lessons[x.id]?.pass);
 /** Today's practice, if it was left in the middle. A single lesson or a practice she chose is not the day's plan. */
 export const openPlan = (st: KState, today: number) => (st.plan && st.plan.day === today && st.plan.at < st.plan.steps.length && !st.plan.extra && !st.plan.practice ? st.plan : null);
 export const LESSON: Record<string, Lesson> = Object.fromEntries(LESSONS.map((l) => [l.id, l]));
@@ -67,11 +68,11 @@ export function buildPlan(st: KState, today: number, o: { bonus?: boolean; extra
 }
 
 /** Lessons she has read in this course, in the order she read them. */
-export const learned = (st: KState, c: CourseId = COURSE_ID) => lessonsOf(c).filter((l) => st.lessons[l.id]).sort((a, b) => st.lessons[a.id].done - st.lessons[b.id].done);
+export const learned = (st: KState, c: CourseId = COURSE_ID, from = lessonsOf(c)) => from.filter((l) => st.lessons[l.id]).sort((a, b) => st.lessons[a.id].done - st.lessons[b.id].done);
 /** After every five lessons comes a day of review only: no new text, questions from those five with their texts to look back at. */
-export function reviewDue(st: KState, today: number, c: CourseId = COURSE_ID): Step | null {
-  const list = learned(st, c), n = Math.floor(list.length / REVIEW_EVERY) * REVIEW_EVERY;
-  if (n === 0 || (st.reviews ?? []).includes(n) || st.lessons[list[n - 1].id].done >= today) return null;
+export function reviewDue(st: KState, today: number, c: CourseId = COURSE_ID, list = learned(st, c), seen = st.reviews ?? []): Step | null {
+  const n = Math.floor(list.length / REVIEW_EVERY) * REVIEW_EVERY;
+  if (n === 0 || seen.includes(n) || st.lessons[list[n - 1].id].done >= today) return null;
   return { t: 'review', ids: list.slice(n - REVIEW_EVERY, n).map((l) => l.id), n };
 }
 /** Picks questions from a lesson for a recall or a review, in a fixed order for the day so returning to it does not reshuffle. */
@@ -83,6 +84,16 @@ export function pickQs(id: string, count: number, seed: number, mixed = false): 
 }
 /** One lesson on its own: an enrichment lesson, or one that did not pass and is tried again. */
 export const retryPlan = (id: string, today: number): Plan => ({ day: today, steps: [{ t: 'lesson', id }], at: 0, extra: true });
+/** An enrichment lesson opens like a day of the main path: a recall of the one before it comes first, and after every five a review comes alone. */
+export function enrichPlan(st: KState, id: string, today: number): Plan {
+  const plan = retryPlan(id, today);
+  if (st.lessons[id]) return plan;
+  const c = LESSON[id].course, read = learned(st, c, enrichmentOf(c)), prev = read.at(-1);
+  const review = reviewDue(st, today, c, read, st.extraReviews ?? []);
+  if (review?.t === 'review') return { ...plan, steps: [{ ...review, unit: true }] };
+  if (prev && !st.lessons[prev.id].recalled && st.lessons[prev.id].done < today) plan.steps.unshift({ t: 'recall', id: prev.id });
+  return plan;
+}
 /** Questions for practice on a lesson: the ones she got wrong in the lesson come first, the rest are random, and all are mixed. */
 export function practiceQs(id: string, count: number, seed: number, miss: number[] = []): [string, number][] {
   let x = seed % 2147483647 || 1; const r = () => (x = (x * 48271) % 2147483647) / 2147483647;
@@ -95,6 +106,7 @@ export const practicePlan = (id: string, today: number, seed = Math.floor(Math.r
 export function finishReview(st: KState, step: Step, ok: number, all: number, today: number): KState {
   const log = dayLog(st, today), days = { ...st.days, [today]: { ...log, ok: log.ok + ok, no: log.no + all - ok } };
   if (step.t === 'recall') return { ...st, days, lessons: { ...st.lessons, [step.id]: { ...st.lessons[step.id], recalled: true } } };
+  if (step.t === 'review' && step.unit) return { ...st, days, extraReviews: [...(st.extraReviews ?? []), step.n] };
   if (step.t === 'review') return { ...st, days, reviews: [...(st.reviews ?? []), step.n] };
   return st;
 }

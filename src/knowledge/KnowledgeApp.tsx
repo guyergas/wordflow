@@ -14,7 +14,7 @@ import { pushWin } from '../wins';
 import { sfx } from '../platform';
 import { readCourses } from '../summary';
 import { SummaryTab, TodayPlan } from '../summaryUi';
-import { addTime, advance, answerKey, buildPlan, dayLog, dayNumber, finishLesson, finishReview, initial, isLocked, keyOf, practiceQs, learned, retryPlan, KState, LESSON, lessonsOf, needed, nextLesson, openPlan, passes, pickQs, practicePlan, recallCount, statusOf, Step, unitsOf } from './engine';
+import { addTime, advance, answerKey, buildPlan, dayLog, dayNumber, enrichmentOf, enrichPlan, finishLesson, finishReview, initial, isLocked, keyOf, practiceQs, learned, retryPlan, KState, LESSON, lessonsOf, needed, nextLesson, openPlan, passes, pickQs, practicePlan, recallCount, statusOf, Step, unitsOf } from './engine';
 import { Lesson, QuizQ } from './lessons';
 
 type Update = (fn: (s: KState) => KState) => void;
@@ -58,7 +58,7 @@ export function KnowledgeApp() {
     setInSession(true);
   };
   const practice = (id: string) => { update((s) => ({ ...s, plan: practicePlan(id, today) })); setInSession(true); };
-  const retry = (id: string) => { update((s) => ({ ...s, plan: retryPlan(id, today) })); setInSession(true); };
+  const retry = (id: string) => { update((s) => ({ ...s, plan: LESSON[id].unit ? enrichPlan(s, id, today) : retryPlan(id, today) })); setInSession(true); };
   if (!st.onboarded) return <Hello st={st} update={update} />;
   if (inSession && st.plan) return <Session st={st} update={update} onExit={() => setInSession(false)} onRetry={retry} />;
   return (
@@ -144,7 +144,7 @@ function Home({ st, today, onStart, onRetry, onPractice, onSettings }: { st: KSt
             {Object.keys(st.keys).length > 0 && <button type="button" className="cta-d" onClick={() => onStart({ extra: true })}>חזרה קצרה</button>}
           </div>
         )}
-        <Enrichment st={st} onLesson={onRetry} />
+        <Enrichment st={st} today={today} onLesson={onRetry} />
         {review && !failed ? next && <Locked title={next.title} why="נפתח אחרי שיעור החזרה." /> : after && <Locked title={after.title} why={`נפתח אחרי "${next!.title}".`} />}
       </div>
       <section className="two-meters solo" aria-label="סיכום"><div><b>{done}</b><span>שיעורים שלמדת מתוך {all.length}</span></div></section>
@@ -156,15 +156,15 @@ function Home({ st, today, onStart, onRetry, onPractice, onSettings }: { st: KSt
 /** The enrichment's name for the children. */
 const ENRICHMENT = 'איך דברים עובדים';
 /** Enrichment on the home screen: its next lesson, as big as the regular one but in its own colour. Drafts are only on the journey screen. */
-function Enrichment({ st, onLesson }: { st: KState; onLesson: (id: string) => void }) {
-  const next = unitsOf().flatMap(([, list]) => list).find((l) => !l.only && !st.lessons[l.id]?.pass);
+function Enrichment({ st, today, onLesson }: { st: KState; today: number; onLesson: (id: string) => void }) {
+  const next = enrichmentOf().find((l) => !l.only && !st.lessons[l.id]?.pass);
   if (!next) return null;
-  const tried = st.lessons[next.id], started = readSpot(next)?.id === next.id;
+  const tried = st.lessons[next.id], started = readSpot(next)?.id === next.id, first = enrichPlan(st, next.id, today).steps[0].t;
   return (
     <section className="next-card extra" aria-label={ENRICHMENT}>
       <span className="chip-d">{ENRICHMENT}</span>
-      <h2>{next.title}</h2>
-      <p>{tried ? `שיעור העשרה. ענית נכון על ${tried.ok} מתוך ${tried.all} בניסיון הראשון. כדי לעבור צריך ${needed(tried.all)}.` : 'שיעור העשרה, לא חובה. בנוסף למסלול הרגיל.'}</p>
+      <h2>{first === 'review' ? 'שיעור חזרה' : next.title}</h2>
+      <p>{first === 'review' ? 'שיעור העשרה, לא חובה. כל השאלות של חמשת השיעורים האחרונים, לפני שממשיכים לנושא חדש.' : first === 'recall' ? 'שיעור העשרה, לא חובה. קודם מה זוכרים מהשיעור הקודם, ואז נושא חדש.' : tried ? `שיעור העשרה. ענית נכון על ${tried.ok} מתוך ${tried.all} בניסיון הראשון. כדי לעבור צריך ${needed(tried.all)}.` : 'שיעור העשרה, לא חובה. בנוסף למסלול הרגיל.'}</p>
       <button type="button" className="cta-d" onClick={() => onLesson(next.id)}>{started ? 'להמשיך' : tried ? 'לעשות שוב' : 'להתחיל'}</button>
     </section>
   );

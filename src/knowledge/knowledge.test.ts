@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COURSES } from '../course';
-import { answerKey, buildPlan, dayLog, finishLesson, finishReview, initial, isLocked, isSolid, lessonsOf, openPlan, retryPlan, unitsOf, LESSON, needed, passes, pickQs, practicePlan, practiceQs, recallCount } from './engine';
+import { answerKey, buildPlan, dayLog, enrichmentOf, enrichPlan, finishLesson, finishReview, initial, isLocked, isSolid, lessonsOf, openPlan, retryPlan, unitsOf, LESSON, needed, passes, pickQs, practicePlan, practiceQs, recallCount } from './engine';
 import { DEEP } from './deep';
 import { NEW_LESSONS } from './new-lessons';
 import { shortParagraphs } from './kit';
@@ -137,6 +137,24 @@ describe('enrichment', () => {
     expect(isLocked(initial(), ai)).toBe(true);
     let st = initial(); for (const l of before.slice(0, before.indexOf(ai))) st = finishLesson(st, l.id, 12, 12, T);
     expect(isLocked(st, ai)).toBe(false);
+  });
+  it('a new lesson opens with a recall of the one before it, once and from the next day', () => {
+    const [a, b] = enrichmentOf('cs'), st = finishLesson(initial(), a.id, 12, 12, T);
+    expect(enrichPlan(st, b.id, T).steps).toEqual([{ t: 'lesson', id: b.id }]);
+    const p = enrichPlan(st, b.id, T + 1);
+    expect(p.steps).toEqual([{ t: 'recall', id: a.id }, { t: 'lesson', id: b.id }]);
+    expect(enrichPlan(finishReview(st, p.steps[0], 8, 9, T + 1), b.id, T + 1).steps).toEqual([{ t: 'lesson', id: b.id }]);
+    expect(enrichPlan(finishLesson(st, b.id, 0, 12, T + 1), b.id, T + 2).steps).toEqual([{ t: 'lesson', id: b.id }]);
+  });
+  it('after five lessons comes a review alone, counted apart from the main path', () => {
+    const list = enrichmentOf('cs'); let st = initial();
+    list.slice(0, 5).forEach((l, i) => { st = finishLesson(st, l.id, 12, 12, T + i); });
+    const p = enrichPlan(st, list[5].id, T + 5), r = p.steps[0];
+    expect(p.steps).toHaveLength(1);
+    expect(r.t === 'review' && r.ids).toEqual(list.slice(0, 5).map((l) => l.id));
+    const after = finishReview(st, r, 60, 70, T + 5);
+    expect(after.reviews).toBeUndefined();
+    expect(enrichPlan(after, list[5].id, T + 5).steps.at(-1)).toEqual({ t: 'lesson', id: list[5].id });
   });
   it('one left in the middle is not taken for the day\'s practice', () => {
     expect(openPlan({ ...initial(), plan: retryPlan(data[0].id, T) }, T)).toBeNull();
