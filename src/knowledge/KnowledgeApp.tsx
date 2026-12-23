@@ -14,7 +14,7 @@ import { pushWin } from '../wins';
 import { sfx } from '../platform';
 import { readCourses } from '../summary';
 import { SummaryTab, TodayPlan } from '../summaryUi';
-import { addTime, advance, answerKey, buildPlan, dayLog, dayNumber, finishLesson, finishReview, initial, keyOf, practiceQs, learned, retryPlan, KState, LESSON, lessonsOf, needed, nextLesson, passes, pickQs, practicePlan, recallCount, statusOf, Step } from './engine';
+import { addTime, advance, answerKey, buildPlan, dayLog, dayNumber, finishLesson, finishReview, initial, isLocked, keyOf, practiceQs, learned, retryPlan, KState, LESSON, lessonsOf, needed, nextLesson, openPlan, passes, pickQs, practicePlan, recallCount, statusOf, Step, unitsOf } from './engine';
 import { Lesson, QuizQ } from './lessons';
 
 type Update = (fn: (s: KState) => KState) => void;
@@ -54,7 +54,7 @@ export function KnowledgeApp() {
   const today = dayNumber();
   useTimer(inSession, update);
   const start = (o: { bonus?: boolean; extra?: boolean } = {}) => {
-    update((s) => { const open = !!s.plan && s.plan.day === today && s.plan.at < s.plan.steps.length; return open && !o.bonus && !o.extra ? s : { ...s, plan: buildPlan(s, today, o) }; });
+    update((s) => (openPlan(s, today) && !o.bonus && !o.extra ? s : { ...s, plan: buildPlan(s, today, o) }));
     setInSession(true);
   };
   const practice = (id: string) => { update((s) => ({ ...s, plan: practicePlan(id, today) })); setInSession(true); };
@@ -95,7 +95,7 @@ function Locked({ title, why }: { title: string; why: string }) {
 
 /** Home: the previous lesson (passed or not), the next one, and the one after it. A lesson that did not pass locks what comes after. */
 function Home({ st, today, onStart, onRetry, onPractice, onSettings }: { st: KState; today: number; onStart: (o?: { bonus?: boolean; extra?: boolean }) => void; onRetry: (id: string) => void; onPractice: (id: string) => void; onSettings: () => void }) {
-  const open = st.plan && st.plan.day === today && st.plan.at < st.plan.steps.length && !st.plan.extra && !st.plan.practice ? st.plan : null;
+  const open = openPlan(st, today);
   const preview = useMemo(() => open ?? buildPlan(st, today, { rnd: () => 0.5 }), [open?.at, st.lessons, st.keys, today]);
   const all = lessonsOf(), done = all.filter((l) => st.lessons[l.id]).length, list = learned(st);
   const prev = list.find((l) => !st.lessons[l.id].pass) ?? list.at(-1), ps = prev && st.lessons[prev.id], failed = !!ps && !ps.pass;
@@ -146,23 +146,44 @@ function Home({ st, today, onStart, onRetry, onPractice, onSettings }: { st: KSt
         )}
         {review && !failed ? next && <Locked title={next.title} why="נפתח אחרי שיעור החזרה." /> : after && <Locked title={after.title} why={`נפתח אחרי "${next!.title}".`} />}
       </div>
+      <Enrichment st={st} onLesson={onRetry} />
       <section className="two-meters solo" aria-label="סיכום"><div><b>{done}</b><span>שיעורים שלמדת מתוך {all.length}</span></div></section>
       <TodayPlan />
     </>
   );
 }
 
+/** Enrichment on the home screen: the next lesson of each unit. Drafts are only on the journey screen. */
+function Enrichment({ st, onLesson }: { st: KState; onLesson: (id: string) => void }) {
+  const next = unitsOf().flatMap(([, list]) => list.find((l) => !l.only && !st.lessons[l.id]?.pass) ?? []);
+  if (!next.length) return null;
+  return (
+    <section className="station" aria-label="העשרה">
+      <div className="st-head"><span className="st-num">+</span><span className="st-txt"><b>העשרה</b><small>שיעורי רשות, בכל סדר. {g('בחרי', 'בחר')} מה מעניין אותך.</small></span></div>
+      {next.map((l) => <button key={l.id} type="button" className="m-skill" onClick={() => onLesson(l.id)}><span>{l.title}</span><small>{st.lessons[l.id] ? 'לנסות שוב' : l.unit}</small></button>)}
+    </section>
+  );
+}
+
 function Path({ st, onPick, onRetry }: { st: KState; onPick: (id: string) => void; onRetry: (id: string) => void }) {
+  const row = (l: Lesson, unit?: Lesson[]) => { const s = st.lessons[l.id]; return s
+    ? <button key={l.id} type="button" className="m-skill" onClick={() => (s.pass ? onPick(l.id) : onRetry(l.id))}><span>{l.title}</span><small>{s.pass ? statusOf(st, l) : 'לא עבר · לנסות שוב'}</small></button>
+    : unit && !isLocked(st, l, unit)
+    ? <button key={l.id} type="button" className="m-skill" onClick={() => onRetry(l.id)}><span>{l.title}</span><small>{l.only ? 'עוד לא נכתב' : 'להתחיל'}</small></button>
+    : <div key={l.id} className="m-skill"><span>{l.title}</span><small>{unit ? 'נפתח אחרי הקודם' : statusOf(st, l)}</small></div>; };
   return (
     <>
       <header className="page-head"><h1>המסע</h1><p className="muted">{COURSE_INFO.name}, משיעורי הבסיס ועד הקפיצה. {g('לחצי', 'לחץ')} על שיעור שלמדת כדי לחזור עליו.</p></header>
       {[0, 1, 2].map((lv) => { const list = lessonsOf().filter((l) => l.level === lv); return list.length > 0 && (
         <section key={lv} className="station"><div className="st-head"><span className="st-num">{lv + 1}</span><span className="st-txt"><b>{LEVEL[lv]}</b></span></div>
-          {list.map((l) => { const s = st.lessons[l.id]; return s
-            ? <button key={l.id} type="button" className="m-skill" onClick={() => (s.pass ? onPick(l.id) : onRetry(l.id))}><span>{l.title}</span><small>{s.pass ? statusOf(st, l) : 'לא עבר · לנסות שוב'}</small></button>
-            : <div key={l.id} className="m-skill"><span>{l.title}</span><small>{statusOf(st, l)}</small></div>; })}
+          {list.map((l) => row(l))}
         </section>
       ); })}
+      {unitsOf().map(([name, list]) => (
+        <section key={name} className="station"><div className="st-head"><span className="st-num">+</span><span className="st-txt"><b>{name}</b><small>העשרה · {list.filter((l) => st.lessons[l.id]?.pass).length} מתוך {list.length}</small></span></div>
+          {list.map((l) => row(l, list))}
+        </section>
+      ))}
     </>
   );
 }
@@ -272,18 +293,19 @@ function Recall({ step, seed, sound, onDone, nextTitle, practice, miss }: { step
 }
 
 type Spot = { id: string; stage: 'read' | 'q' | 'end'; i: number; score: number; miss?: number[] };
-const SPOT = () => userKey(`lessonSpot.${COURSE_INFO.id}`);
-const readSpot = (): Spot | null => { try { return JSON.parse(localStorage.getItem(SPOT()) ?? 'null') as Spot | null; } catch { return null; } };
-const writeSpot = (s: Spot | null) => { try { if (s) localStorage.setItem(SPOT(), JSON.stringify(s)); else localStorage.removeItem(SPOT()); } catch { /* this visit only */ } };
+// An enrichment lesson keeps its place apart, so opening one does not lose the place in the day's lesson.
+const SPOT = (l: Lesson) => userKey(`lessonSpot.${COURSE_INFO.id}${l.unit ? '.extra' : ''}`);
+const readSpot = (l: Lesson): Spot | null => { try { return JSON.parse(localStorage.getItem(SPOT(l)) ?? 'null') as Spot | null; } catch { return null; } };
+const writeSpot = (l: Lesson, s: Spot | null) => { try { if (s) localStorage.setItem(SPOT(l), JSON.stringify(s)); else localStorage.removeItem(SPOT(l)); } catch { /* this visit only */ } };
 
 function LessonView({ lesson, wiki, sound, onDone }: { lesson: Lesson; wiki: boolean; sound: boolean; onDone: (ok: number, all: number, miss: number[]) => void }) {
   type Stage = 'read' | 'q' | 'end';
   // Leaving in the middle of a lesson, or closing the app, brings her back to the same question with the same score.
-  const [saved] = useState(() => { const s = readSpot(); return s?.id === lesson.id ? s : null; });
+  const [saved] = useState(() => { const s = readSpot(lesson); return s?.id === lesson.id ? s : null; });
   const [stage, setStage] = useState<Stage>(saved?.stage ?? 'read');
   const [i, setI] = useState(saved?.i ?? 0);
   const score = useRef(saved?.score ?? 0), miss = useRef<number[]>(saved?.miss ?? []);
-  useEffect(() => { writeSpot({ id: lesson.id, stage, i, score: score.current, miss: miss.current }); }, [lesson.id, stage, i]);
+  useEffect(() => { writeSpot(lesson, { id: lesson.id, stage, i, score: score.current, miss: miss.current }); }, [lesson.id, stage, i]);
   const [reread, setReread] = useState(false);
   // Key sentences are in yellow on the first reading only. Back from a question, she looks for the answer herself.
   if (stage === 'read') return <div className="q"><span className="m-chip-hi center">{LEVEL[lesson.level]}</span><h1 className="k-title">{lesson.title}</h1>{lesson.text.includes('[[') && <p className="small muted center">במרקר הצהוב: המשפטים החשובים בקטע</p>}<Text lesson={lesson} marks />{lesson.lab && LABS[lesson.lab] && (() => { const Lab = LABS[lesson.lab!]; return <Lab />; })()}<div className="grow" /><button type="button" className="cta" onClick={() => setStage('q')}>קראתי</button></div>;
@@ -303,7 +325,7 @@ function LessonView({ lesson, wiki, sound, onDone }: { lesson: Lesson; wiki: boo
       {wiki && <a className="link center-block" href={`https://he.wikipedia.org/wiki/${encodeURIComponent(lesson.wiki.replace(/ /g, '_'))}`} target="_blank" rel="noreferrer">רוצה לדעת עוד? בוויקיפדיה</a>}
       <ReportProblem lesson={lesson} />
       <div className="grow" />
-      <button type="button" className="cta" onClick={() => { writeSpot(null); onDone(score.current, lesson.qs.length, miss.current); }}>סיימתי</button>
+      <button type="button" className="cta" onClick={() => { writeSpot(lesson, null); onDone(score.current, lesson.qs.length, miss.current); }}>סיימתי</button>
     </div>
   );
 }

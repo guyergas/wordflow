@@ -1,8 +1,9 @@
 import { CourseId } from '../course';
 
 export type QuizQ = [question: string, right: string, wrong: string[], why: string];
-/** `lab`: an interactive exercise from src/knowledge/labs, shown under the text. */
-export interface Lesson { id: string; course: CourseId; level: 0 | 1 | 2; title: string; wiki: string; text: string; idea: string; qs: QuizQ[]; keys: QuizQ[]; only?: string[]; lab?: string }
+/** `lab`: an interactive exercise from src/knowledge/labs, shown under the text.
+ *  `unit`: an enrichment lesson, in the unit of this name, outside the course's main path. */
+export interface Lesson { id: string; course: CourseId; level: 0 | 1 | 2; title: string; wiki: string; text: string; idea: string; qs: QuizQ[]; keys: QuizQ[]; only?: string[]; lab?: string; unit?: string }
 
 /** Code in a text, question or answer is written {{like this}}, left to right. A paragraph that is all code is a code block. */
 export const isCodeBlock = (para: string) => para.startsWith('{{') && para.endsWith('}}');

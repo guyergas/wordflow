@@ -21,7 +21,19 @@ export const initial = (): KState => ({ v: 1, name: '', onboarded: false, lesson
 export const dayLog = (st: KState, d: number): DayLog => st.days[d] ?? { fresh: 0, ok: 0, no: 0, done: false };
 const RANK: Record<string, number> = Object.fromEntries(Object.entries(ORDER).flatMap(([c, ids]) => ids!.map((id, i) => [`${c}.${id}`, i])));
 const rank = (l: Lesson) => RANK[l.id] ?? (ORDER[l.course] ? 1e6 : l.level);
-export const lessonsOf = (c: CourseId = COURSE_ID): Lesson[] => LESSONS.filter((l) => l.course === c && (!l.only || !USER_ID || l.only.includes(USER_ID))).sort((a, b) => rank(a) - rank(b));
+const visible = (c: CourseId) => LESSONS.filter((l) => l.course === c && (!l.only || !USER_ID || l.only.includes(USER_ID)));
+/** The course's main path. Enrichment lessons are not in it: they are never the next lesson, never block it, and are counted apart. */
+export const lessonsOf = (c: CourseId = COURSE_ID): Lesson[] => visible(c).filter((l) => !l.unit).sort((a, b) => rank(a) - rank(b));
+/** The enrichment units of a course, all open from the first day, each with its lessons in order. */
+export const unitsOf = (c: CourseId = COURSE_ID): [string, Lesson[]][] => {
+  const units = new Map<string, Lesson[]>();
+  for (const l of visible(c)) if (l.unit) units.set(l.unit, [...(units.get(l.unit) ?? []), l]);
+  return [...units];
+};
+/** In a unit, a lesson waits for the ones before it to pass. One already read stays open, and a draft holds nothing back. */
+export const isLocked = (st: KState, l: Lesson, unit: Lesson[]) => !st.lessons[l.id] && unit.slice(0, unit.indexOf(l)).some((x) => !x.only && !st.lessons[x.id]?.pass);
+/** Today's practice, if it was left in the middle. A single lesson or a practice she chose is not the day's plan. */
+export const openPlan = (st: KState, today: number) => (st.plan && st.plan.day === today && st.plan.at < st.plan.steps.length && !st.plan.extra && !st.plan.practice ? st.plan : null);
 export const LESSON: Record<string, Lesson> = Object.fromEntries(LESSONS.map((l) => [l.id, l]));
 export const keyOf = (id: string): QuizQ => { const [l, i] = id.split('#'); return LESSON[l].keys[Number(i)]; };
 export const nextLesson = (st: KState, c: CourseId = COURSE_ID) => lessonsOf(c).find((l) => !st.lessons[l.id]) ?? null;
@@ -69,7 +81,7 @@ export function pickQs(id: string, count: number, seed: number, mixed = false): 
   const pick = shuffle(qs, r).slice(0, count);
   return (mixed ? pick : pick.sort((a, b) => a - b)).map((i) => [id, i]);
 }
-/** Doing a lesson that did not pass once more, on its own. */
+/** One lesson on its own: an enrichment lesson, or one that did not pass and is tried again. */
 export const retryPlan = (id: string, today: number): Plan => ({ day: today, steps: [{ t: 'lesson', id }], at: 0, extra: true });
 /** Questions for practice on a lesson: the ones she got wrong in the lesson come first, the rest are random, and all are mixed. */
 export function practiceQs(id: string, count: number, seed: number, miss: number[] = []): [string, number][] {

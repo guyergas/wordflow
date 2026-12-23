@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COURSES } from '../course';
-import { answerKey, buildPlan, dayLog, finishLesson, finishReview, initial, isSolid, lessonsOf, LESSON, needed, passes, pickQs, practicePlan, practiceQs, recallCount } from './engine';
+import { answerKey, buildPlan, dayLog, finishLesson, finishReview, initial, isLocked, isSolid, lessonsOf, openPlan, retryPlan, unitsOf, LESSON, needed, passes, pickQs, practicePlan, practiceQs, recallCount } from './engine';
 import { DEEP } from './deep';
 import { NEW_LESSONS } from './new-lessons';
 import { shortParagraphs } from './kit';
@@ -8,6 +8,7 @@ import { LESSONS } from './lessons';
 import { guessable } from './answer-length';
 import { AFTER, ORDER } from './order';
 import { CS } from './cs';
+import { CS_EXTRA } from './cs-extra';
 import { LABS } from './labs';
 
 const T = 20000;
@@ -31,7 +32,7 @@ describe('lesson bank', () => {
     for (const l of LESSONS) if (l.text.split(/\s+/).length >= 950) expect(guessable(l), `${l.id}: run npx tsx scripts/answer-length.ts`).toBe(false);
   });
   it('computer science: drafts are for Guy only, and a written lesson is full and has its lab', () => {
-    for (const l of CS) {
+    for (const l of [...CS, ...CS_EXTRA]) {
       if (l.only) { expect(l.only, l.id).toEqual(['guy']); continue; }
       expect(l.text.split(/\s+/).length, l.id).toBeGreaterThanOrEqual(400);
       expect(l.qs.length, l.id).toBeGreaterThanOrEqual(10);
@@ -108,6 +109,33 @@ describe('learning rules', () => {
     expect(isSolid(st, LESSON[id])).toBe(true);
     st = answerKey(st, keys[0], false, T + 9);
     expect(isSolid(st, LESSON[id])).toBe(false);
+  });
+});
+
+describe('enrichment', () => {
+  const units = unitsOf('cs'), data = units[0][1], main = lessonsOf('cs');
+  it('is apart from the main path: not in it, not blocking it, and not the previous lesson', () => {
+    expect(main.some((l) => l.unit)).toBe(false);
+    expect(units.map(([n]) => n)).toEqual(['נתונים', 'חומרה', 'תוכנה', 'בטיחות']);
+    const st = finishLesson(initial(), data[0].id, 0, 12, T);
+    expect(buildPlan(st, T + 1, {}, 'cs').steps.filter((s) => s.t !== 'key')).toEqual([{ t: 'lesson', id: main[0].id }]);
+  });
+  it('its key points come back in the daily practice', () => {
+    const st = finishLesson(initial(), data[0].id, 12, 12, T);
+    expect(buildPlan(st, T + 1, {}, 'cs').steps.some((s) => s.t === 'key' && s.id.startsWith(data[0].id))).toBe(true);
+  });
+  it('a lesson waits for the one before it in its unit, and a draft holds nothing back', () => {
+    const list = data.map((l) => ({ ...l, only: undefined }));
+    expect(list.map((l) => isLocked(initial(), l, list))).toEqual([false, true, true]);
+    expect(isLocked(finishLesson(initial(), list[0].id, 1, 12, T), list[1], list)).toBe(true);
+    expect(isLocked(finishLesson(initial(), list[0].id, 12, 12, T), list[1], list)).toBe(false);
+    const drafts = list.map((l, i) => (i < 2 ? { ...l, only: ['guy'] } : l));
+    expect(isLocked(initial(), drafts[2], drafts)).toBe(false);
+  });
+  it('one left in the middle is not taken for the day\'s practice', () => {
+    expect(openPlan({ ...initial(), plan: retryPlan(data[0].id, T) }, T)).toBeNull();
+    const plan = buildPlan(initial(), T, {}, 'cs');
+    expect(openPlan({ ...initial(), plan }, T)).toBe(plan);
   });
 });
 

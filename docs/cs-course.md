@@ -2,6 +2,8 @@
 
 For Ayala, 12. Lessons live in `src/knowledge/cs.ts`, in course order. A lesson not yet written is a draft, `D(...)`, shown only to Guy. One lesson is written per day, always the first draft in the file.
 
+Next to the main path there is **enrichment** (`src/knowledge/cs-extra.ts`): see "Enrichment" below. The nightly run writes one lesson of each.
+
 ## Writing the next lesson
 
 1. Take the first `D(...)` in `src/knowledge/cs.ts`. Keep its id, level, title and lab name.
@@ -46,9 +48,31 @@ The labs: `stack-queue` (push and pop on a stack and a queue side by side, see w
 1. How a computer thinks: algorithm, sequence, conditions, bugs.
 2. Loops and variables: loops, loop-until, variables, count-sum.
 3. From Hebrew to Python: language, py-print, py-variables, py-if, py-loops, py-errors.
-4. Data and data structures: binary, encoding, lists, stack, queue (lab).
+4. Data structures: lists, stack, queue (lab).
 5. Searching and sorting: linear-search, binary-search (lab), bubble-sort (lab), selection-sort, merge-sort (lab), counting-steps.
 6. Recursion: functions, recursion (the computer keeps the calls on a stack), hanoi (lab).
 7. Graphs and problems: graphs, maze (lab; with a stack it goes deep, with a queue it spreads out and finds the shortest way), shortest-path, greedy.
 
-When the last draft is written, the course is complete. Tell Guy, so he can enroll Ayala if he has not yet.
+## Enrichment
+
+How the phone and the computer work: 15 lessons in 4 units, for anyone in the course. All units are open from the first day; inside a unit, each lesson opens after the one before it passes. Enrichment never blocks the main path, is never its next lesson, and is counted apart. Its key questions join the daily review.
+
+Writing one: take the first `D(...)` in `src/knowledge/cs-extra.ts` and follow the rules above, with these differences:
+
+- **It stands on its own.** She may open a unit on her first day, so rely only on earlier lessons of the same unit. If a word from another unit is needed (byte, gigabyte), explain it in half a sentence.
+- **No code,** not even pseudocode. Examples come from her phone, her games and her friends.
+- **No live numbers** that change every year (prices, storage sizes of a model, version numbers), unless checked and given with the year.
+- **Safety unit:** calm and practical, never frightening. What to do, whom to tell (a parent), and that being tricked is not her fault. No instructions for breaking in or for tricking others.
+- **Not repeated here,** because the science course has a lesson on it: how a message crosses the internet, robots, batteries.
+- Commit message: `cs: enrichment <id>`.
+
+1. Data: binary, encoding, gigabyte (lab `data-plan`).
+2. Hardware: inside-phone, touchscreen, wireless, gps.
+3. Software: operating-system, updates, cloud, compression, recommendations, ai (moved from the science course).
+4. Safety: passwords, encryption (lab `cipher`), malware.
+
+Labs: `data-plan` (choose hours a day of music, short videos and films, and see on which day a 50 GB package runs out), `cipher` (write a secret message by shifting letters in the Hebrew alphabet, and read one with the right shift).
+
+To give another knowledge course enrichment, set `unit` on its lessons, as `unit(...)` does in `cs-extra.ts`. The screens need no change.
+
+When the last draft is written in both files, the course is complete. Tell Guy, so he can enroll Ayala if he has not yet.
