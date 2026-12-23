@@ -24,14 +24,14 @@ const rank = (l: Lesson) => RANK[l.id] ?? (ORDER[l.course] ? 1e6 : l.level);
 const visible = (c: CourseId) => LESSONS.filter((l) => l.course === c && (!l.only || !USER_ID || l.only.includes(USER_ID)));
 /** The course's main path. Enrichment lessons are not in it: they are never the next lesson, never block it, and are counted apart. */
 export const lessonsOf = (c: CourseId = COURSE_ID): Lesson[] => visible(c).filter((l) => !l.unit).sort((a, b) => rank(a) - rank(b));
-/** The enrichment units of a course, all open from the first day, each with its lessons in order. */
+/** The enrichment units of a course, in order, each with its lessons in order. */
 export const unitsOf = (c: CourseId = COURSE_ID): [string, Lesson[]][] => {
   const units = new Map<string, Lesson[]>();
   for (const l of visible(c)) if (l.unit) units.set(l.unit, [...(units.get(l.unit) ?? []), l]);
   return [...units];
 };
-/** In a unit, a lesson waits for the ones before it to pass. One already read stays open, and a draft holds nothing back. */
-export const isLocked = (st: KState, l: Lesson, unit: Lesson[]) => !st.lessons[l.id] && unit.slice(0, unit.indexOf(l)).some((x) => !x.only && !st.lessons[x.id]?.pass);
+/** Enrichment is one sequence across its units: a lesson waits for all the ones before it to pass. One already read stays open, and a draft holds nothing back. */
+export const isLocked = (st: KState, l: Lesson, all: Lesson[] = unitsOf(l.course).flatMap(([, list]) => list)) => !st.lessons[l.id] && all.slice(0, all.findIndex((x) => x.id === l.id)).some((x) => !x.only && !st.lessons[x.id]?.pass);
 /** Today's practice, if it was left in the middle. A single lesson or a practice she chose is not the day's plan. */
 export const openPlan = (st: KState, today: number) => (st.plan && st.plan.day === today && st.plan.at < st.plan.steps.length && !st.plan.extra && !st.plan.practice ? st.plan : null);
 export const LESSON: Record<string, Lesson> = Object.fromEntries(LESSONS.map((l) => [l.id, l]));

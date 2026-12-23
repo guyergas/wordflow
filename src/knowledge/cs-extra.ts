@@ -1,5 +1,5 @@
 // Enrichment for the computer science course: how the phone and the computer work, next to the programming path in cs.ts.
-// Every unit is open from the first day. In a unit the lessons open in order. Nothing here blocks the main path or relies on it,
+// Open from the first day, as one sequence in the order of this file, across the units. Nothing here blocks the main path or relies on it,
 // so a lesson may use no code. A draft D(...) is shown only to Guy; the nightly writer replaces the first one (docs/cs-course.md).
 import { C, D } from './cs';
 import { Lesson } from './kit';

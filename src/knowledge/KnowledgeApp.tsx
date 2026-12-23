@@ -144,44 +144,49 @@ function Home({ st, today, onStart, onRetry, onPractice, onSettings }: { st: KSt
             {Object.keys(st.keys).length > 0 && <button type="button" className="cta-d" onClick={() => onStart({ extra: true })}>חזרה קצרה</button>}
           </div>
         )}
+        <Enrichment st={st} onLesson={onRetry} />
         {review && !failed ? next && <Locked title={next.title} why="נפתח אחרי שיעור החזרה." /> : after && <Locked title={after.title} why={`נפתח אחרי "${next!.title}".`} />}
       </div>
-      <Enrichment st={st} onLesson={onRetry} />
       <section className="two-meters solo" aria-label="סיכום"><div><b>{done}</b><span>שיעורים שלמדת מתוך {all.length}</span></div></section>
       <TodayPlan />
     </>
   );
 }
 
-/** Enrichment on the home screen: the next lesson of each unit. Drafts are only on the journey screen. */
+/** The enrichment's name for the children. */
+const ENRICHMENT = 'איך דברים עובדים';
+/** Enrichment on the home screen: its next lesson, as big as the regular one but in its own colour. Drafts are only on the journey screen. */
 function Enrichment({ st, onLesson }: { st: KState; onLesson: (id: string) => void }) {
-  const next = unitsOf().flatMap(([, list]) => list.find((l) => !l.only && !st.lessons[l.id]?.pass) ?? []);
-  if (!next.length) return null;
+  const next = unitsOf().flatMap(([, list]) => list).find((l) => !l.only && !st.lessons[l.id]?.pass);
+  if (!next) return null;
+  const tried = st.lessons[next.id], started = readSpot(next)?.id === next.id;
   return (
-    <section className="station" aria-label="העשרה">
-      <div className="st-head"><span className="st-num">+</span><span className="st-txt"><b>העשרה</b><small>שיעורי רשות, בכל סדר. {g('בחרי', 'בחר')} מה מעניין אותך.</small></span></div>
-      {next.map((l) => <button key={l.id} type="button" className="m-skill" onClick={() => onLesson(l.id)}><span>{l.title}</span><small>{st.lessons[l.id] ? 'לנסות שוב' : l.unit}</small></button>)}
+    <section className="next-card extra" aria-label={ENRICHMENT}>
+      <span className="chip-d">{ENRICHMENT}</span>
+      <h2>{next.title}</h2>
+      <p>{tried ? `שיעור העשרה. ענית נכון על ${tried.ok} מתוך ${tried.all} בניסיון הראשון. כדי לעבור צריך ${needed(tried.all)}.` : 'שיעור העשרה, לא חובה. בנוסף למסלול הרגיל.'}</p>
+      <button type="button" className="cta-d" onClick={() => onLesson(next.id)}>{started ? 'להמשיך' : tried ? 'לעשות שוב' : 'להתחיל'}</button>
     </section>
   );
 }
 
 function Path({ st, onPick, onRetry }: { st: KState; onPick: (id: string) => void; onRetry: (id: string) => void }) {
-  const row = (l: Lesson, unit?: Lesson[]) => { const s = st.lessons[l.id]; return s
+  const row = (l: Lesson) => { const s = st.lessons[l.id]; return s
     ? <button key={l.id} type="button" className="m-skill" onClick={() => (s.pass ? onPick(l.id) : onRetry(l.id))}><span>{l.title}</span><small>{s.pass ? statusOf(st, l) : 'לא עבר · לנסות שוב'}</small></button>
-    : unit && !isLocked(st, l, unit)
+    : l.unit && !isLocked(st, l)
     ? <button key={l.id} type="button" className="m-skill" onClick={() => onRetry(l.id)}><span>{l.title}</span><small>{l.only ? 'עוד לא נכתב' : 'להתחיל'}</small></button>
-    : <div key={l.id} className="m-skill"><span>{l.title}</span><small>{unit ? 'נפתח אחרי הקודם' : statusOf(st, l)}</small></div>; };
+    : <div key={l.id} className="m-skill"><span>{l.title}</span><small>{l.unit ? 'נפתח אחרי הקודם' : statusOf(st, l)}</small></div>; };
   return (
     <>
       <header className="page-head"><h1>המסע</h1><p className="muted">{COURSE_INFO.name}, משיעורי הבסיס ועד הקפיצה. {g('לחצי', 'לחץ')} על שיעור שלמדת כדי לחזור עליו.</p></header>
       {[0, 1, 2].map((lv) => { const list = lessonsOf().filter((l) => l.level === lv); return list.length > 0 && (
         <section key={lv} className="station"><div className="st-head"><span className="st-num">{lv + 1}</span><span className="st-txt"><b>{LEVEL[lv]}</b></span></div>
-          {list.map((l) => row(l))}
+          {list.map(row)}
         </section>
       ); })}
       {unitsOf().map(([name, list]) => (
-        <section key={name} className="station"><div className="st-head"><span className="st-num">+</span><span className="st-txt"><b>{name}</b><small>העשרה · {list.filter((l) => st.lessons[l.id]?.pass).length} מתוך {list.length}</small></span></div>
-          {list.map((l) => row(l, list))}
+        <section key={name} className="station"><div className="st-head"><span className="st-num">+</span><span className="st-txt"><b>{name}</b><small>{ENRICHMENT} · {list.filter((l) => st.lessons[l.id]?.pass).length} מתוך {list.length}</small></span></div>
+          {list.map(row)}
         </section>
       ))}
     </>

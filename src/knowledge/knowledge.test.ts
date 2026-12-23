@@ -124,13 +124,19 @@ describe('enrichment', () => {
     const st = finishLesson(initial(), data[0].id, 12, 12, T);
     expect(buildPlan(st, T + 1, {}, 'cs').steps.some((s) => s.t === 'key' && s.id.startsWith(data[0].id))).toBe(true);
   });
-  it('a lesson waits for the one before it in its unit, and a draft holds nothing back', () => {
+  it('a lesson waits for the ones before it, and a draft holds nothing back', () => {
     const list = data.map((l) => ({ ...l, only: undefined }));
     expect(list.map((l) => isLocked(initial(), l, list))).toEqual([false, true, true]);
     expect(isLocked(finishLesson(initial(), list[0].id, 1, 12, T), list[1], list)).toBe(true);
     expect(isLocked(finishLesson(initial(), list[0].id, 12, 12, T), list[1], list)).toBe(false);
     const drafts = list.map((l, i) => (i < 2 ? { ...l, only: ['guy'] } : l));
     expect(isLocked(initial(), drafts[2], drafts)).toBe(false);
+  });
+  it('is one sequence across the units: another unit opens only when the written lessons before it pass', () => {
+    const ai = LESSON['cs.ai'], before = units.flatMap(([, l]) => l).filter((l) => !l.only);
+    expect(isLocked(initial(), ai)).toBe(true);
+    let st = initial(); for (const l of before.slice(0, before.indexOf(ai))) st = finishLesson(st, l.id, 12, 12, T);
+    expect(isLocked(st, ai)).toBe(false);
   });
   it('one left in the middle is not taken for the day\'s practice', () => {
     expect(openPlan({ ...initial(), plan: retryPlan(data[0].id, T) }, T)).toBeNull();

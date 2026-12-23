@@ -55,11 +55,11 @@ The labs: `stack-queue` (push and pop on a stack and a queue side by side, see w
 
 ## Enrichment
 
-How the phone and the computer work: 18 lessons in 4 units, for anyone in the course. All units are open from the first day; inside a unit, each lesson opens after the one before it passes. Enrichment never blocks the main path, is never its next lesson, and is counted apart. Its key questions join the daily review.
+The children see it as ״איך דברים עובדים״. How the phone and the computer work: 18 lessons in 4 units, for anyone in the course. It is open from the first day, as one sequence across the units, in the order of the file: each lesson opens after the ones before it pass. Enrichment never blocks the main path, is never its next lesson, and is counted apart. Its key questions join the daily review.
 
 Writing one: take the first `D(...)` in `src/knowledge/cs-extra.ts` and follow the rules above, with these differences:
 
-- **It stands on its own.** She may open a unit on her first day, so rely only on earlier lessons of the same unit. If a word from another unit is needed (byte, gigabyte), explain it in half a sentence.
+- **It stands on its own.** She may start enrichment on her first day in the course, so never rely on the main path. Earlier enrichment lessons may be recalled briefly (״זוכרת את הבייטים?״).
 - **No code,** not even pseudocode. Examples come from her phone, her games and her friends.
 - **No live numbers** that change every year (prices, storage sizes of a model, version numbers), unless checked and given with the year.
 - **Safety unit:** calm and practical, never frightening. What to do, whom to tell (a parent), and that being tricked is not her fault. No instructions for breaking in or for tricking others.
