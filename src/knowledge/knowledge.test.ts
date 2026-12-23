@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COURSES } from '../course';
-import { answerKey, buildPlan, dayLog, enrichmentOf, enrichPlan, finishLesson, finishReview, initial, isLocked, isSolid, lessonsOf, openPlan, retryPlan, unitsOf, LESSON, needed, passes, pickQs, practicePlan, practiceQs, recallCount } from './engine';
+import { answerKey, ASKED, buildPlan, dayLog, enrichmentOf, enrichPlan, finishLesson, finishReview, initial, isLocked, isSolid, lessonsOf, openPlan, retryPlan, unitsOf, LESSON, needed, passes, pickQs, practicePlan, practiceQs, practiceCount, recallQs, reviewQs } from './engine';
 import { DEEP } from './deep';
 import { NEW_LESSONS } from './new-lessons';
 import { codeDir, isCodeBlock, shortParagraphs } from './kit';
@@ -190,6 +190,19 @@ describe('recall and review lessons', () => {
     const after = finishReview(st, r, 12, 15, 105);
     expect(buildPlan(after, 106, { rnd: () => 0.5 }, c).steps.some((x) => x.t === 'lesson')).toBe(true);
   });
+  it('a recall asks 9 questions, and the review asks 9 others on each lesson, in every course', () => {
+    for (const l of LESSONS.filter((x) => !x.only)) for (const day of [100, 101, 20810]) {
+      const st = finishLesson(initial(), l.id, 10, 10, day), a = recallQs(st, l.id).map(([, i]) => i), b = reviewQs(st, l.id).map(([, i]) => i);
+      expect(a, l.id).toHaveLength(ASKED); expect(new Set([...a, ...b]).size, l.id).toBe(ASKED * 2);
+      // Trying the lesson again on another day does not change which questions the recall asked.
+      expect(recallQs(finishLesson(st, l.id, 10, 10, day + 3), l.id).map(([, i]) => i)).toEqual(a);
+    }
+  });
+  it('when a lesson is short, the review fills up with questions the recall asked', () => {
+    const id = lessonsOf('geo')[0].id, st = finishLesson(initial(), id, 10, 10, 100), full = LESSON[id].qs;
+    LESSON[id].qs = full.slice(0, 12);
+    try { expect(new Set([...recallQs(st, id), ...reviewQs(st, id)].map(([, i]) => i)).size).toBe(12); expect(reviewQs(st, id)).toHaveLength(ASKED); } finally { LESSON[id].qs = full; }
+  });
   it('picks distinct questions, the same ones for the same day', () => {
     const id = lessonsOf(c)[0].id, a = pickQs(id, 5, 7);
     expect(new Set(a.map((x) => x[1])).size).toBe(Math.min(5, LESSON[id].qs.length));
@@ -208,7 +221,7 @@ describe('retrying a lesson that did not pass', () => {
     expect(buildPlan(passed, T, {}, c).steps.filter((s) => s.t === 'lesson')).toEqual([{ t: 'lesson', id: lessonsOf(c)[1].id }]);
   });
   it('practice on a chosen lesson asks 60-70% of its questions in mixed order', () => {
-    const id = lessonsOf(c)[0].id, n = LESSON[id].qs.length, k = recallCount(id);
+    const id = lessonsOf(c)[0].id, n = LESSON[id].qs.length, k = practiceCount(id);
     expect(k / n).toBeGreaterThanOrEqual(0.5);
     const p = practicePlan(id, T, 11);
     expect(p.practice).toBe(true);
@@ -222,7 +235,7 @@ describe('practice on a passed lesson', () => {
     expect(buildPlan(st, 5, {}, 'jud').steps.some((x) => x.t === 'key')).toBe(false);
   });
   it('includes the questions answered wrong in the lesson, in mixed order', () => {
-    const id = lessonsOf('geo')[0].id, k = recallCount(id), miss = [1, 4];
+    const id = lessonsOf('geo')[0].id, k = practiceCount(id), miss = [1, 4];
     for (const seed of [3, 99, 12345]) { const qs = practiceQs(id, k, seed, miss).map(([, i]) => i); expect(qs).toHaveLength(k); expect(qs).toEqual(expect.arrayContaining(miss)); }
   });
   it('a failed lesson blocks the next topic even when its old due day is tomorrow', () => {

@@ -13,9 +13,10 @@ export interface KState { v: 1; name: string; onboarded: boolean; lessons: Recor
 
 const INTERVALS = [0, 1, 2, 4, 8, 16, 32, 64];
 export const SOLID = 3, KEYS_PER_DAY = 5, PASS = 2 / 3;
-/** A review lesson after every REVIEW_EVERY new lessons, with all the questions of those lessons. A day opens with RECALL_SHARE of the previous lesson's questions. */
-export const REVIEW_EVERY = 5, RECALL_SHARE = 0.65;
-export const recallCount = (id: string) => Math.max(1, Math.round(LESSON[id].qs.length * RECALL_SHARE));
+/** A day opens with a recall of the previous lesson, and after every REVIEW_EVERY lessons comes a review of them. Both ask ASKED questions on a lesson. */
+export const REVIEW_EVERY = 5, ASKED = 9;
+/** Practice on a lesson she chose asks a share of its questions. */
+export const practiceCount = (id: string) => Math.max(1, Math.round(LESSON[id].qs.length * 0.65));
 export const dayNumber = (d: Date = new Date()) => Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 864e5 + 0.5);
 export const initial = (): KState => ({ v: 1, name: '', onboarded: false, lessons: {}, keys: {}, days: {}, plan: null, settings: { sound: true, wiki: false } });
 export const dayLog = (st: KState, d: number): DayLog => st.days[d] ?? { fresh: 0, ok: 0, no: 0, done: false };
@@ -81,6 +82,13 @@ export function pickQs(id: string, count: number, seed: number, mixed = false): 
   let x = seed % 2147483647 || 1; const r = () => (x = (x * 48271) % 2147483647) / 2147483647;
   const pick = shuffle(qs, r).slice(0, count);
   return (mixed ? pick : pick.sort((a, b) => a - b)).map((i) => [id, i]);
+}
+/** The recall's questions are fixed by the day the lesson was first read, so the review knows which they were without saving them. */
+export const recallQs = (st: KState, id: string) => pickQs(id, ASKED, (st.lessons[id]?.done ?? 0) * 7 + 1);
+/** The review's questions on a lesson: first those the recall does not ask, and only when they run out, those it does. */
+export function reviewQs(st: KState, id: string): [string, number][] {
+  const asked = new Set(recallQs(st, id).map(([, i]) => i)), all = pickQs(id, LESSON[id].qs.length, (st.lessons[id]?.done ?? 0) * 7 + 2, true);
+  return [...all.filter(([, i]) => !asked.has(i)), ...all.filter(([, i]) => asked.has(i))].slice(0, ASKED).sort((a, b) => a[1] - b[1]);
 }
 /** One lesson on its own: an enrichment lesson, or one that did not pass and is tried again. */
 export const retryPlan = (id: string, today: number): Plan => ({ day: today, steps: [{ t: 'lesson', id }], at: 0, extra: true });

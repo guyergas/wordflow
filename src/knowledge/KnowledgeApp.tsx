@@ -14,7 +14,7 @@ import { pushWin } from '../wins';
 import { sfx } from '../platform';
 import { readCourses } from '../summary';
 import { SummaryTab, TodayPlan } from '../summaryUi';
-import { addTime, advance, answerKey, buildPlan, dayLog, dayNumber, enrichmentOf, enrichPlan, finishLesson, finishReview, initial, isLocked, keyOf, practiceQs, learned, retryPlan, KState, LESSON, lessonsOf, needed, nextLesson, openPlan, passes, pickQs, practicePlan, recallCount, statusOf, Step, unitsOf } from './engine';
+import { addTime, advance, answerKey, ASKED, buildPlan, dayLog, dayNumber, enrichmentOf, enrichPlan, finishLesson, finishReview, initial, isLocked, keyOf, practiceQs, learned, retryPlan, KState, LESSON, lessonsOf, needed, nextLesson, openPlan, passes, practiceCount, practicePlan, recallQs, reviewQs, statusOf, Step, unitsOf } from './engine';
 import { Lesson, QuizQ } from './lessons';
 
 type Update = (fn: (s: KState) => KState) => void;
@@ -126,7 +126,7 @@ function Home({ st, today, onStart, onRetry, onPractice, onSettings }: { st: KSt
           <div className="next-card">
             <span className="chip-d">{open && open.at > 0 ? g('ממשיכות מאיפה שעצרת', 'ממשיכים מאיפה שעצרת') : 'לפני השיעור הבא'}</span>
             <h2>שיעור חזרה</h2>
-            <p>כל השאלות של חמשת השיעורים האחרונים, לפני שממשיכים לנושא חדש.</p>
+            <p>{ASKED} שאלות מכל אחד מחמשת השיעורים האחרונים, לפני שממשיכים לנושא חדש.</p>
             <button type="button" className="cta-d" onClick={() => onStart()}>{open && open.at > 0 ? 'להמשיך' : 'להתחיל'}</button>
           </div>
         ) : next ? (failed ? <Locked title={next.title} why={blocker} /> : (
@@ -164,7 +164,7 @@ function Enrichment({ st, today, onLesson }: { st: KState; today: number; onLess
     <section className="next-card extra" aria-label={ENRICHMENT}>
       <span className="chip-d">{ENRICHMENT}</span>
       <h2>{first === 'review' ? 'שיעור חזרה' : next.title}</h2>
-      <p>{first === 'review' ? 'שיעור העשרה, לא חובה. כל השאלות של חמשת השיעורים האחרונים, לפני שממשיכים לנושא חדש.' : first === 'recall' ? 'שיעור העשרה, לא חובה. קודם מה זוכרים מהשיעור הקודם, ואז נושא חדש.' : tried ? `שיעור העשרה. ענית נכון על ${tried.ok} מתוך ${tried.all} בניסיון הראשון. כדי לעבור צריך ${needed(tried.all)}.` : 'שיעור העשרה, לא חובה. בנוסף למסלול הרגיל.'}</p>
+      <p>{first === 'review' ? `שיעור העשרה, לא חובה. ${ASKED} שאלות מכל אחד מחמשת השיעורים האחרונים, לפני שממשיכים לנושא חדש.` : first === 'recall' ? 'שיעור העשרה, לא חובה. קודם מה זוכרים מהשיעור הקודם, ואז נושא חדש.' : tried ? `שיעור העשרה. ענית נכון על ${tried.ok} מתוך ${tried.all} בניסיון הראשון. כדי לעבור צריך ${needed(tried.all)}.` : 'שיעור העשרה, לא חובה. בנוסף למסלול הרגיל.'}</p>
       <button type="button" className="cta-d" onClick={() => onLesson(next.id)}>{started ? 'להמשיך' : tried ? 'לעשות שוב' : 'להתחיל'}</button>
     </section>
   );
@@ -200,7 +200,7 @@ function Session({ st, update, onExit, onRetry }: { st: KState; update: Update; 
     <div className="session" key={plan.at}>
       <div className="s-top"><button type="button" className="round" aria-label="יציאה. ההתקדמות נשמרת" onClick={onExit}><CloseIcon /></button><div className="thin" style={{ flex: 1 }}><span style={{ width: `${(plan.at / plan.steps.length) * 100}%` }} /></div></div>
       {step.t === 'recall' || step.t === 'review'
-        ? <Recall step={step} seed={plan.seed ?? plan.day * 7 + plan.at} practice={plan.practice} miss={step.t === 'recall' ? st.lessons[step.id]?.miss : undefined} nextTitle={(() => { const n = plan.steps[plan.at + 1]; return n?.t === 'lesson' ? LESSON[n.id].title : undefined; })()} sound={st.settings.sound} onDone={(ok, all) => { pushProgress(); update((s) => (plan.practice ? { ...s, plan: null } : advance(finishReview(s, step, ok, all, plan.day)))); if (plan.practice) onExit(); }} />
+        ? <Recall step={step} st={st} practice={plan.practice} nextTitle={(() => { const n = plan.steps[plan.at + 1]; return n?.t === 'lesson' ? LESSON[n.id].title : undefined; })()} sound={st.settings.sound} onDone={(ok, all) => { pushProgress(); update((s) => (plan.practice ? { ...s, plan: null } : advance(finishReview(s, step, ok, all, plan.day)))); if (plan.practice) onExit(); }} />
         : step.t === 'key'
         ? <Quiz q={keyOf(step.id)} sound={st.settings.sound} onAnswer={(ok) => update((s) => answerKey(s, step.id, ok, plan.day))} onNext={() => update(advance)} label="חזרה" />
         : <LessonView lesson={LESSON[step.id]} wiki={st.settings.wiki} sound={st.settings.sound} onDone={(ok, all, miss) => { if (!st.lessons[step.id]) pushWin('lesson', LESSON[step.id].title); pushProgress(); update((s) => advance(finishLesson(s, step.id, ok, all, plan.day, miss))); }} />}
@@ -262,8 +262,8 @@ function Text({ lesson, marks = false }: { lesson: Lesson; marks?: boolean }) {
 }
 
 /** Questions on lessons already read. The text is closed, a tap away. A wrong answer sends her back to it, with no answer shown. */
-function Recall({ step, seed, sound, onDone, nextTitle, practice, miss }: { step: Extract<Step, { t: 'recall' | 'review' }>; seed: number; sound: boolean; onDone: (ok: number, all: number) => void; nextTitle?: string; practice?: boolean; miss?: number[] }) {
-  const items = useMemo(() => (step.t === 'recall' ? (practice ? practiceQs(step.id, recallCount(step.id), seed, miss) : pickQs(step.id, recallCount(step.id), seed)) : step.ids.flatMap((id) => LESSON[id].qs.map((_, i): [string, number] => [id, i]))), [step, seed]);
+function Recall({ step, st, sound, onDone, nextTitle, practice }: { step: Extract<Step, { t: 'recall' | 'review' }>; st: KState; sound: boolean; onDone: (ok: number, all: number) => void; nextTitle?: string; practice?: boolean }) {
+  const items = useMemo(() => (step.t === 'review' ? step.ids.flatMap((id) => reviewQs(st, id)) : practice ? practiceQs(step.id, practiceCount(step.id), st.plan?.seed ?? 1, st.lessons[step.id]?.miss) : recallQs(st, step.id)), [step]);
   const [i, setI] = useState(0), [reread, setReread] = useState(false), score = useRef(0);
   const [stage, setStage] = useState<'intro' | 'q' | 'end'>('intro');
   // The review is a screen of its own: an opening, the questions, and a closing before the day's new topic.
