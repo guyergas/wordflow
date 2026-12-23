@@ -147,9 +147,9 @@ describe('enrichment', () => {
     let st = initial(); for (const l of before.slice(0, before.indexOf(ai))) st = finishLesson(st, l.id, 12, 12, T);
     expect(isLocked(st, ai)).toBe(false);
   });
-  it('a new lesson opens with a recall of the one before it, once and from the next day', () => {
+  it('a new lesson opens with a recall of the one before it, once, also on the same day', () => {
     const [a, b] = enrichmentOf('cs'), st = finishLesson(initial(), a.id, 12, 12, T);
-    expect(enrichPlan(st, b.id, T).steps).toEqual([{ t: 'lesson', id: b.id }]);
+    expect(enrichPlan(st, b.id, T).steps).toEqual([{ t: 'recall', id: a.id }, { t: 'lesson', id: b.id }]);
     const p = enrichPlan(st, b.id, T + 1);
     expect(p.steps).toEqual([{ t: 'recall', id: a.id }, { t: 'lesson', id: b.id }]);
     expect(enrichPlan(finishReview(st, p.steps[0], 8, 9, T + 1), b.id, T + 1).steps).toEqual([{ t: 'lesson', id: b.id }]);
@@ -189,6 +189,13 @@ describe('recall and review lessons', () => {
     expect(r.t === 'review' && r.ids.length).toBe(5);
     const after = finishReview(st, r, 12, 15, 105);
     expect(buildPlan(after, 106, { rnd: () => 0.5 }, c).steps.some((x) => x.t === 'lesson')).toBe(true);
+  });
+  it('several lessons on one day: each is recalled before the next, and only the previous one', () => {
+    const [a, b, c3] = lessonsOf(c); let st = finishLesson(initial(), a.id, 10, 10, 100);
+    const next = () => buildPlan(st, 100, { rnd: () => 0.5 }, c).steps.filter((x) => x.t !== 'key');
+    expect(next()).toEqual([{ t: 'recall', id: a.id }, { t: 'lesson', id: b.id }]);
+    st = finishLesson(finishReview(st, next()[0], 9, 9, 100), b.id, 10, 10, 100);
+    expect(next()).toEqual([{ t: 'recall', id: b.id }, { t: 'lesson', id: c3.id }]);
   });
   it('a recall asks 9 questions, and the review asks 9 others on each lesson, in every course', () => {
     for (const l of LESSONS.filter((x) => !x.only)) for (const day of [100, 101, 20810]) {

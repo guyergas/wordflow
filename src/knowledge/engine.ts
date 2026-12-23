@@ -13,7 +13,7 @@ export interface KState { v: 1; name: string; onboarded: boolean; lessons: Recor
 
 const INTERVALS = [0, 1, 2, 4, 8, 16, 32, 64];
 export const SOLID = 3, KEYS_PER_DAY = 5, PASS = 2 / 3;
-/** A day opens with a recall of the previous lesson, and after every REVIEW_EVERY lessons comes a review of them. Both ask ASKED questions on a lesson. */
+/** Every new lesson opens with a recall of the one before it, and after every REVIEW_EVERY lessons comes a review of them. Both ask ASKED questions on a lesson. */
 export const REVIEW_EVERY = 5, ASKED = 9;
 /** Practice on a lesson she chose asks a share of its questions. */
 export const practiceCount = (id: string) => Math.max(1, Math.round(LESSON[id].qs.length * 0.65));
@@ -57,9 +57,9 @@ export function buildPlan(st: KState, today: number, o: { bonus?: boolean; extra
     const topic = again ?? lessonsOf(c).find((l) => !st.lessons[l.id]);
     if (review) steps.push(review);
     else if (topic) {
-      // Before a new topic, she recalls the previous lesson. The text is there to look back at, but not open.
+      // Before every new topic, also on the same day, she recalls the previous lesson, and only it. The text is there to look back at, but not open.
       const prev = learned(st, c).at(-1);
-      if (!again && prev && !st.lessons[prev.id].recalled && st.lessons[prev.id].done < today) steps.push({ t: 'recall', id: prev.id });
+      if (!again && prev && !st.lessons[prev.id].recalled) steps.push({ t: 'recall', id: prev.id });
       steps.push({ t: 'lesson', id: topic.id });
     }
   }
@@ -99,7 +99,7 @@ export function enrichPlan(st: KState, id: string, today: number): Plan {
   const c = LESSON[id].course, read = learned(st, c, enrichmentOf(c)), prev = read.at(-1);
   const review = reviewDue(st, today, c, read, st.extraReviews ?? []);
   if (review?.t === 'review') return { ...plan, steps: [{ ...review, unit: true }] };
-  if (prev && !st.lessons[prev.id].recalled && st.lessons[prev.id].done < today) plan.steps.unshift({ t: 'recall', id: prev.id });
+  if (prev && !st.lessons[prev.id].recalled) plan.steps.unshift({ t: 'recall', id: prev.id });
   return plan;
 }
 /** Questions for practice on a lesson: the ones she got wrong in the lesson come first, the rest are random, and all are mixed. */
@@ -146,4 +146,4 @@ export function advance(st: KState): KState {
 }
 export const addTime = (st: KState, day: number, sec: number): KState => { const log = dayLog(st, day); return { ...st, days: { ...st.days, [day]: { ...log, sec: (log.sec ?? 0) + sec } } }; };
 export const isSolid = (st: KState, l: Lesson) => !!st.lessons[l.id]?.pass && l.keys.every((_, i) => (st.keys[`${l.id}#${i}`]?.box ?? 0) >= SOLID);
-export const statusOf = (st: KState, l: Lesson) => { const s = st.lessons[l.id]; if (!s) return 'מחכה לך'; if (!s.pass) return s.due <= dayNumber() ? 'חוזר היום' : 'חוזר מחר'; return isSolid(st, l) ? 'מבוסס' : 'בחזרה'; };
+export const statusOf = (st: KState, l: Lesson) => { const s = st.lessons[l.id]; if (!s) return 'מחכה לך'; if (!s.pass) return s.due <= dayNumber() ? 'חוזר היום' : 'חוזר מחר'; return isSolid(st, l) ? 'מבוסס' : 'עבר'; };
