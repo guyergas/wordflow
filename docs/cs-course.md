@@ -55,7 +55,7 @@ The labs: `stack-queue` (push and pop on a stack and a queue side by side, see w
 
 ## Enrichment
 
-The children see it as ״איך דברים עובדים״. How the phone and the computer work: 18 lessons in 4 units, for anyone in the course. It is open from the first day, as one sequence across the units, in the order of the file: each lesson opens after the ones before it pass. Enrichment never blocks the main path, is never its next lesson, and is counted apart. Its key questions join the daily review.
+The children see it as ״איך דברים עובדים״. How the phone and the computer work: 18 lessons in 4 units, for anyone in the course. It is open from the first day, as one sequence across the units, in the order of the file: each lesson opens after the ones before it pass. A draft holds back everything after it, so the drafts are written in the order of the file and none is skipped. Enrichment never blocks the main path, is never its next lesson, and is counted apart. Its key questions join the daily review.
 
 Writing one: take the first `D(...)` in `src/knowledge/cs-extra.ts` and follow the rules above, with these differences:
 

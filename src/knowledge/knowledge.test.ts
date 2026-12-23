@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COURSES } from '../course';
-import { answerKey, ASKED, buildPlan, dayLog, enrichmentOf, enrichPlan, finishLesson, finishReview, initial, isLocked, isSolid, lessonsOf, openPlan, retryPlan, unitsOf, LESSON, needed, passes, pickQs, practicePlan, practiceQs, practiceCount, recallQs, reviewQs } from './engine';
+import { answerKey, ASKED, buildPlan, dayLog, enrichmentOf, enrichPlan, finishLesson, finishReview, initial, isLocked, isSolid, lessonsOf, nextEnrichment, openPlan, retryPlan, unitsOf, LESSON, needed, passes, pickQs, practicePlan, practiceQs, practiceCount, recallQs, reviewQs } from './engine';
 import { DEEP } from './deep';
 import { NEW_LESSONS } from './new-lessons';
 import { codeDir, isCodeBlock, shortParagraphs } from './kit';
@@ -133,19 +133,15 @@ describe('enrichment', () => {
     const st = finishLesson(initial(), data[0].id, 12, 12, T);
     expect(buildPlan(st, T + 1, {}, 'cs').steps.some((s) => s.t === 'key' && s.id.startsWith(data[0].id))).toBe(true);
   });
-  it('a lesson waits for the ones before it, and a draft holds nothing back', () => {
-    const list = data.map((l) => ({ ...l, only: undefined }));
-    expect(list.map((l) => isLocked(initial(), l, list))).toEqual([false, true, true]);
-    expect(isLocked(finishLesson(initial(), list[0].id, 1, 12, T), list[1], list)).toBe(true);
-    expect(isLocked(finishLesson(initial(), list[0].id, 12, 12, T), list[1], list)).toBe(false);
-    const drafts = list.map((l, i) => (i < 2 ? { ...l, only: ['guy'] } : l));
-    expect(isLocked(initial(), drafts[2], drafts)).toBe(false);
-  });
-  it('is one sequence across the units: another unit opens only when the written lessons before it pass', () => {
-    const ai = LESSON['cs.ai'], before = units.flatMap(([, l]) => l).filter((l) => !l.only);
-    expect(isLocked(initial(), ai)).toBe(true);
-    let st = initial(); for (const l of before.slice(0, before.indexOf(ai))) st = finishLesson(st, l.id, 12, 12, T);
-    expect(isLocked(st, ai)).toBe(false);
+  it('is one sequence across the units: only the next lesson is open, and a draft holds back what comes after it', () => {
+    const all = CS_EXTRA.map((l) => LESSON[l.id]); let st = initial();
+    all.forEach((l, i) => {
+      expect(nextEnrichment(st, 'cs')?.id).toBe(l.id);
+      expect(all.map((x) => isLocked(st, x)), l.id).toEqual(all.map((_, k) => k > i));
+      expect(isLocked(finishLesson(st, l.id, 0, 12, T), all[Math.min(i + 1, all.length - 1)]), `${l.id} not passed`).toBe(i + 1 < all.length);
+      st = finishLesson(st, l.id, 12, 12, T);
+    });
+    expect(nextEnrichment(st, 'cs')).toBeUndefined();
   });
   it('a new lesson opens with a recall of the one before it, once, also on the same day', () => {
     const [a, b] = enrichmentOf('cs'), st = finishLesson(initial(), a.id, 12, 12, T);
@@ -189,6 +185,10 @@ describe('recall and review lessons', () => {
     expect(r.t === 'review' && r.ids.length).toBe(5);
     const after = finishReview(st, r, 12, 15, 105);
     expect(buildPlan(after, 106, { rnd: () => 0.5 }, c).steps.some((x) => x.t === 'lesson')).toBe(true);
+  });
+  it('the review comes before the sixth lesson also when all five were read on one day', () => {
+    let st = initial(); lessonsOf(c).slice(0, 5).forEach((l) => { st = finishLesson(st, l.id, 10, 10, 100); });
+    expect(buildPlan(st, 100, { rnd: () => 0.5 }, c).steps.map((x) => x.t)).toEqual(['review']);
   });
   it('several lessons on one day: each is recalled before the next, and only the previous one', () => {
     const [a, b, c3] = lessonsOf(c); let st = finishLesson(initial(), a.id, 10, 10, 100);

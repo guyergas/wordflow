@@ -14,7 +14,7 @@ import { pushWin } from '../wins';
 import { sfx } from '../platform';
 import { readCourses } from '../summary';
 import { SummaryTab, TodayPlan } from '../summaryUi';
-import { addTime, advance, answerKey, ASKED, buildPlan, dayLog, dayNumber, enrichmentOf, enrichPlan, finishLesson, finishReview, initial, isLocked, keyOf, practiceQs, learned, retryPlan, KState, LESSON, lessonsOf, needed, nextLesson, openPlan, passes, practiceCount, practicePlan, recallQs, reviewQs, statusOf, Step, unitsOf } from './engine';
+import { addTime, advance, answerKey, ASKED, buildPlan, dayLog, dayNumber, enrichPlan, finishLesson, finishReview, initial, isLocked, keyOf, practiceQs, learned, retryPlan, KState, LESSON, lessonsOf, needed, nextEnrichment, nextLesson, openPlan, passes, practiceCount, practicePlan, recallQs, reviewQs, statusOf, Step, unitsOf } from './engine';
 import { Lesson, QuizQ } from './lessons';
 
 type Update = (fn: (s: KState) => KState) => void;
@@ -155,11 +155,18 @@ function Home({ st, today, onStart, onRetry, onPractice, onSettings }: { st: KSt
 
 /** The enrichment's name for the children. */
 const ENRICHMENT = 'איך דברים עובדים';
-/** Enrichment on the home screen: its next lesson, as big as the regular one but in its own colour. Drafts are only on the journey screen. */
+/** Enrichment on the home screen: its next lesson, as big as the regular one but in its own colour. When that lesson is not written yet, the card says so. */
 function Enrichment({ st, today, onLesson }: { st: KState; today: number; onLesson: (id: string) => void }) {
-  const next = enrichmentOf().find((l) => !l.only && !st.lessons[l.id]?.pass);
+  const next = nextEnrichment(st);
   if (!next) return null;
   const tried = st.lessons[next.id], started = readSpot(next)?.id === next.id, first = enrichPlan(st, next.id, today).steps[0].t;
+  if (next.only && first !== 'review') return (
+    <section className="next-card extra" aria-label={ENRICHMENT}>
+      <span className="chip-d">{ENRICHMENT}</span>
+      <h2>{next.title}</h2>
+      <p>זה השיעור הבא, והוא עוד נכתב. כדאי לבדוק שוב מחר.</p>
+    </section>
+  );
   return (
     <section className="next-card extra" aria-label={ENRICHMENT}>
       <span className="chip-d">{ENRICHMENT}</span>
@@ -173,9 +180,9 @@ function Enrichment({ st, today, onLesson }: { st: KState; today: number; onLess
 function Path({ st, onPick, onRetry }: { st: KState; onPick: (id: string) => void; onRetry: (id: string) => void }) {
   const row = (l: Lesson) => { const s = st.lessons[l.id]; return s
     ? <button key={l.id} type="button" className="m-skill" onClick={() => (s.pass ? onPick(l.id) : onRetry(l.id))}><span>{l.title}</span><small>{s.pass ? statusOf(st, l) : 'לא עבר · לנסות שוב'}</small></button>
-    : l.unit && !isLocked(st, l)
-    ? <button key={l.id} type="button" className="m-skill" onClick={() => onRetry(l.id)}><span>{l.title}</span><small>{l.only ? 'עוד לא נכתב' : 'להתחיל'}</small></button>
-    : <div key={l.id} className="m-skill"><span>{l.title}</span><small>{l.unit ? 'נפתח אחרי הקודם' : statusOf(st, l)}</small></div>; };
+    : l.unit && !l.only && !isLocked(st, l)
+    ? <button key={l.id} type="button" className="m-skill" onClick={() => onRetry(l.id)}><span>{l.title}</span><small>להתחיל</small></button>
+    : <div key={l.id} className="m-skill"><span>{l.title}</span><small>{!l.unit ? statusOf(st, l) : l.only ? 'עוד לא נכתב' : 'בהמשך'}</small></div>; };
   return (
     <>
       <header className="page-head"><h1>המסע</h1><p className="muted">{COURSE_INFO.name}, משיעורי הבסיס ועד הקפיצה. {g('לחצי', 'לחץ')} על שיעור שלמדת כדי לחזור עליו.</p></header>
@@ -271,7 +278,7 @@ function Recall({ step, st, sound, onDone, nextTitle, practice }: { step: Extrac
     <div className="q">
       <span className="m-chip-hi center">{step.t === 'recall' ? 'חזרה' : 'שיעור חזרה'}</span>
       <h1 className="k-title">{step.t === 'recall' ? `מה זוכרים מ"${LESSON[step.id].title}"?` : 'חוזרים על חמשת השיעורים האחרונים'}</h1>
-      <p className="k-idea">{practice ? `${items.length} שאלות מהשיעור, בסדר מעורבב.` : step.t === 'recall' ? `${items.length} שאלות על השיעור הקודם, לפני הנושא החדש.` : `${items.length} שאלות, בלי נושא חדש היום.`} הקטע סגור. אם לא זוכרים, אפשר להציץ בו.</p>
+      <p className="k-idea">{practice ? `${items.length} שאלות מהשיעור, בסדר מעורבב.` : step.t === 'recall' ? `${items.length} שאלות על השיעור הקודם, לפני הנושא החדש.` : `${items.length} שאלות, לפני שממשיכים לנושא חדש.`} הקטע סגור. אם לא זוכרים, אפשר להציץ בו.</p>
       <div className="grow" />
       <button type="button" className="cta" onClick={() => setStage('q')}>להתחיל את החזרה</button>
     </div>

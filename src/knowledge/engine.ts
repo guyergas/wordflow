@@ -32,8 +32,11 @@ export const unitsOf = (c: CourseId = COURSE_ID): [string, Lesson[]][] => {
   return [...units];
 };
 export const enrichmentOf = (c: CourseId = COURSE_ID) => unitsOf(c).flatMap(([, list]) => list);
-/** Enrichment is one sequence across its units: a lesson waits for all the ones before it to pass. One already read stays open, and a draft holds nothing back. */
-export const isLocked = (st: KState, l: Lesson, all: Lesson[] = enrichmentOf(l.course)) => !st.lessons[l.id] && all.slice(0, all.findIndex((x) => x.id === l.id)).some((x) => !x.only && !st.lessons[x.id]?.pass);
+/** Enrichment is one sequence across its units, drafts included: a lesson waits for all the ones before it, also for one not written yet. One already read stays open. */
+const sequenceOf = (c: CourseId) => LESSONS.filter((l) => l.course === c && l.unit);
+export const isLocked = (st: KState, l: Lesson) => { const all = sequenceOf(l.course); return !st.lessons[l.id] && all.slice(0, all.indexOf(l)).some((x) => !st.lessons[x.id]?.pass); };
+/** The next lesson of the sequence. It can be a draft, and then there is nothing new to read until it is written. */
+export const nextEnrichment = (st: KState, c: CourseId = COURSE_ID) => sequenceOf(c).find((l) => !st.lessons[l.id]?.pass);
 /** Today's practice, if it was left in the middle. A single lesson or a practice she chose is not the day's plan. */
 export const openPlan = (st: KState, today: number) => (st.plan && st.plan.day === today && st.plan.at < st.plan.steps.length && !st.plan.extra && !st.plan.practice ? st.plan : null);
 export const LESSON: Record<string, Lesson> = Object.fromEntries(LESSONS.map((l) => [l.id, l]));
@@ -53,7 +56,7 @@ export function buildPlan(st: KState, today: number, o: { bonus?: boolean; extra
   // A lesson that did not pass blocks the next topic until it passes.
   if (!o.extra) {
     const again = lessonsOf(c).find((l) => { const s = st.lessons[l.id]; return s && !s.pass; });
-    const review = again ? null : reviewDue(st, today, c);
+    const review = again ? null : reviewDue(st, c);
     const topic = again ?? lessonsOf(c).find((l) => !st.lessons[l.id]);
     if (review) steps.push(review);
     else if (topic) {
@@ -70,10 +73,10 @@ export function buildPlan(st: KState, today: number, o: { bonus?: boolean; extra
 
 /** Lessons she has read in this course, in the order she read them. */
 export const learned = (st: KState, c: CourseId = COURSE_ID, from = lessonsOf(c)) => from.filter((l) => st.lessons[l.id]).sort((a, b) => st.lessons[a.id].done - st.lessons[b.id].done);
-/** After every five lessons comes a day of review only: no new text, questions from those five with their texts to look back at. */
-export function reviewDue(st: KState, today: number, c: CourseId = COURSE_ID, list = learned(st, c), seen = st.reviews ?? []): Step | null {
+/** After every five lessons, and before the sixth, comes a review alone: no new text, questions from those five with their texts to look back at. */
+export function reviewDue(st: KState, c: CourseId = COURSE_ID, list = learned(st, c), seen = st.reviews ?? []): Step | null {
   const n = Math.floor(list.length / REVIEW_EVERY) * REVIEW_EVERY;
-  if (n === 0 || seen.includes(n) || st.lessons[list[n - 1].id].done >= today) return null;
+  if (n === 0 || seen.includes(n)) return null;
   return { t: 'review', ids: list.slice(n - REVIEW_EVERY, n).map((l) => l.id), n };
 }
 /** Picks questions from a lesson for a recall or a review, in a fixed order for the day so returning to it does not reshuffle. */
@@ -97,7 +100,7 @@ export function enrichPlan(st: KState, id: string, today: number): Plan {
   const plan = retryPlan(id, today);
   if (st.lessons[id]) return plan;
   const c = LESSON[id].course, read = learned(st, c, enrichmentOf(c)), prev = read.at(-1);
-  const review = reviewDue(st, today, c, read, st.extraReviews ?? []);
+  const review = reviewDue(st, c, read, st.extraReviews ?? []);
   if (review?.t === 'review') return { ...plan, steps: [{ ...review, unit: true }] };
   if (prev && !st.lessons[prev.id].recalled) plan.steps.unshift({ t: 'recall', id: prev.id });
   return plan;
