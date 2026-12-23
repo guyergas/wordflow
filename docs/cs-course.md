@@ -55,7 +55,7 @@ The labs: `stack-queue` (push and pop on a stack and a queue side by side, see w
 
 ## Enrichment
 
-How the phone and the computer work: 15 lessons in 4 units, for anyone in the course. All units are open from the first day; inside a unit, each lesson opens after the one before it passes. Enrichment never blocks the main path, is never its next lesson, and is counted apart. Its key questions join the daily review.
+How the phone and the computer work: 17 lessons in 4 units, for anyone in the course. All units are open from the first day; inside a unit, each lesson opens after the one before it passes. Enrichment never blocks the main path, is never its next lesson, and is counted apart. Its key questions join the daily review.
 
 Writing one: take the first `D(...)` in `src/knowledge/cs-extra.ts` and follow the rules above, with these differences:
 
@@ -67,7 +67,7 @@ Writing one: take the first `D(...)` in `src/knowledge/cs-extra.ts` and follow t
 - Commit message: `cs: enrichment <id>`.
 
 1. Data: binary, encoding, gigabyte (lab `data-plan`).
-2. Hardware: inside-phone, touchscreen, wireless, gps.
+2. Hardware: inside-phone, touchscreen, wifi, bluetooth, cellular, gps. The three wireless lessons share one idea, data carried by radio waves, so `wifi` explains it and the next two only recall it. `wifi`: the router and the phone talk by radio, why it weakens behind walls, and that Wi-Fi is not the internet itself. `bluetooth`: two devices close together, pairing, little battery and little data, and when it is used instead of Wi-Fi. `cellular`: antennas that each cover an area, passing from one to the next on the move, and that this is what the data package counts.
 3. Software: operating-system, updates, cloud, compression, recommendations, ai (moved from the science course).
 4. Safety: passwords, encryption (lab `cipher`), malware.
 
