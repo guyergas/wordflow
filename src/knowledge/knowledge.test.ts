@@ -3,7 +3,7 @@ import { COURSES } from '../course';
 import { answerKey, buildPlan, dayLog, enrichmentOf, enrichPlan, finishLesson, finishReview, initial, isLocked, isSolid, lessonsOf, openPlan, retryPlan, unitsOf, LESSON, needed, passes, pickQs, practicePlan, practiceQs, recallCount } from './engine';
 import { DEEP } from './deep';
 import { NEW_LESSONS } from './new-lessons';
-import { shortParagraphs } from './kit';
+import { codeDir, isCodeBlock, shortParagraphs } from './kit';
 import { LESSONS } from './lessons';
 import { guessable } from './answer-length';
 import { AFTER, ORDER } from './order';
@@ -34,8 +34,9 @@ describe('lesson bank', () => {
   it('computer science: drafts are for Guy only, and a written lesson is full and has its lab', () => {
     for (const l of [...CS, ...CS_EXTRA]) {
       if (l.only) { expect(l.only, l.id).toEqual(['guy']); continue; }
-      expect(l.text.split(/\s+/).length, l.id).toBeGreaterThanOrEqual(400);
-      expect(l.qs.length, l.id).toBeGreaterThanOrEqual(10);
+      // The same standard as every knowledge course (docs/cs-course.md).
+      expect(l.text.split(/\s+/).length, l.id).toBeGreaterThanOrEqual(950);
+      expect(l.qs.length, l.id).toBeGreaterThanOrEqual(18);
       if (l.lab) expect(LABS[l.lab], `${l.id}: lab ${l.lab}`).toBeDefined();
     }
     const firstDraft = CS.findIndex((l) => l.only);
@@ -43,6 +44,14 @@ describe('lesson bank', () => {
   });
   it('a code block stays one paragraph, with its lines', () => {
     expect(shortParagraphs('שורה ראשונה.\n\n{{x = 5\nprint(x)}}\n\nסוף.')).toEqual(['שורה ראשונה.', '{{x = 5\nprint(x)}}', 'סוף.']);
+  });
+  it('Hebrew pseudocode reads right to left, and real code left to right', () => {
+    expect(codeDir('הדפיסי "שלום"')).toBe('rtl');
+    expect(codeDir('print("שלום")')).toBe('ltr');
+    expect(codeDir('0 1 0')).toBe('ltr');
+  });
+  it('a sentence that introduces code is followed by it', () => {
+    for (const l of [...CS, ...CS_EXTRA]) { const p = l.text.split('\n\n'); p.forEach((t, i) => { if (t.endsWith(':')) expect(isCodeBlock(p[i + 1] ?? ''), `${l.id}: ${t.slice(-40)}`).toBe(true); }); }
   });
   it('short paragraphs keep every word and every mark whole', () => {
     for (const l of LESSONS) {

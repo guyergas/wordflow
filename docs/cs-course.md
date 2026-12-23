@@ -16,7 +16,7 @@ If a test fails and the fix is not clear, do not push. Leave the draft in place 
 
 ## The lesson
 
-- **Text:** 950–1,100 words, the same standard as every knowledge course (the parent's decision, Dec 2026; earlier lessons here were 500–700). Natural, simple Hebrew, in feminine address (״דמייני״, ״שימי לב״). Paragraphs separated by a blank line. One new idea per lesson. Reach the length with more worked examples, one more way to see the same idea, a common mistake and a true story, never with padding or a second new idea. Everyday examples from a 12-year-old's life: a recipe, a game, a line at the canteen, a playlist, a phone.
+- **Text:** 950–1,100 words, the same standard as every knowledge course (the parent's decision, Dec 2026). Natural, simple Hebrew, in feminine address (״דמייני״, ״שימי לב״). Paragraphs separated by a blank line. One new idea per lesson. Reach the length with more worked examples, one more way to see the same idea, a common mistake and a true story, never with padding or a second new idea. Everyday examples from a 12-year-old's life: a recipe, a game, a line at the canteen, a playlist, a phone.
 - **Marks:** 8–11 whole important sentences in `[[...]]`.
 - **Questions:** 18–22 multiple-choice, in the order of the text, `[question, right, [wrong, wrong], why]`. Mostly tracing and understanding: ״מה תדפיס התוכנית?״, ״כמה פעמים תרוץ הלולאה?״, ״איפה הבאג?״, ״מה הערך של x בסוף?״. The `why` is one short sentence. Keys: 1–2 review questions on the main idea.
 - **Answer length:** keep options about the same length, and vary which one is longest (docs/lesson-writing.md, ״Answer length״).
@@ -25,7 +25,7 @@ If a test fails and the fix is not clear, do not push. Leave the draft in place 
 
 ## Code
 
-- Code goes in `{{...}}`. A paragraph that is all code, `{{...}}` with lines inside, is a code block shown left to right. Inline code in a sentence, question, answer or `why`: `{{x = 5}}`.
+- Code goes in `{{...}}`. A paragraph that is all code, `{{...}}` with lines inside, is a code block. Python and numbers show left to right; Hebrew pseudocode, with no Latin letter in the block, shows right to left. Inline code in a sentence, question, answer or `why`: `{{x = 5}}`.
 - Inside the text (a template literal) never use a backtick or `${`. Never write `[[` or `]]` in code; use `[ [` for a nested list if ever needed.
 - Code is short: up to 8 lines. It is read and traced, never run.
 - **Units 1–2:** Hebrew pseudocode only: ״חזרי 5 פעמים:״, ״אם ... אז:״, ״אחרת:״, ״הדפיסי ...״, with indentation for the body.

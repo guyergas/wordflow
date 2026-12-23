@@ -5,11 +5,11 @@ import { reward } from '../hearts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { pushProgress } from '../progressSync';
 import { COURSE_INFO, STORAGE_KEY, USER_NAME, userKey } from '../course';
-import { isCodeBlock, shortParagraphs } from './kit';
+import { codeDir, isCodeBlock, shortParagraphs } from './kit';
 import { LABS } from './labs';
 
-/** Text with {{code}} shown left to right. */
-const code = (s: string) => s.split(/\{\{([\s\S]*?)\}\}/).map((x, i) => (i % 2 ? <code key={i} className="k-inline" dir="ltr">{x}</code> : x));
+/** Text with {{code}} in its own direction. */
+const code = (s: string) => s.split(/\{\{([\s\S]*?)\}\}/).map((x, i) => (i % 2 ? <code key={i} className="k-inline" dir={codeDir(x)}>{x}</code> : x));
 import { pushWin } from '../wins';
 import { sfx } from '../platform';
 import { readCourses } from '../summary';
@@ -258,7 +258,7 @@ const textSize = () => { try { return Number(localStorage.getItem(userKey('textS
 function Text({ lesson, marks = false }: { lesson: Lesson; marks?: boolean }) {
   const [size, setSize] = useState(textSize);
   const change = (by: number) => { const next = Math.max(14, Math.min(28, size + by)); setSize(next); try { localStorage.setItem(userKey('textSize'), String(next)); } catch { /* this visit only */ } };
-  return <div className="k-text" style={{ fontSize: size }}><div className="k-size" role="group" aria-label="גודל הטקסט"><button type="button" aria-label="הקטנת הטקסט" disabled={size <= 14} onClick={() => change(-2)}>א−</button><button type="button" aria-label="הגדלת הטקסט" disabled={size >= 28} onClick={() => change(2)}>א+</button></div>{shortParagraphs(lesson.text).map((t, i) => (isCodeBlock(t) ? <pre key={i} className="k-code" dir="ltr"><code>{t.slice(2, -2).replace(/^\n|\n$/g, '')}</code></pre> : <p key={i}>{t.split(/\[\[|\]\]/).map((part, j) => (marks && j % 2 ? <mark key={j} className="k-mark">{code(part)}</mark> : <span key={j}>{code(part)}</span>))}</p>))}</div>;
+  return <div className="k-text" style={{ fontSize: size }}><div className="k-size" role="group" aria-label="גודל הטקסט"><button type="button" aria-label="הקטנת הטקסט" disabled={size <= 14} onClick={() => change(-2)}>א−</button><button type="button" aria-label="הגדלת הטקסט" disabled={size >= 28} onClick={() => change(2)}>א+</button></div>{shortParagraphs(lesson.text).map((t, i) => (isCodeBlock(t) ? <pre key={i} className="k-code" dir={codeDir(t)}><code>{t.slice(2, -2).replace(/^\n|\n$/g, '')}</code></pre> : <p key={i}>{t.split(/\[\[|\]\]/).map((part, j) => (marks && j % 2 ? <mark key={j} className="k-mark">{code(part)}</mark> : <span key={j}>{code(part)}</span>))}</p>))}</div>;
 }
 
 /** Questions on lessons already read. The text is closed, a tap away. A wrong answer sends her back to it, with no answer shown. */
