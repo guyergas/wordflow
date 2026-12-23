@@ -2,5 +2,6 @@
 // with no props that keeps its own state; it is shown under the lesson's text, before the questions.
 // Computer science labs are written one at a time with their lesson (see docs/cs-course.md).
 import type { ComponentType } from 'react';
+import { DataPlan } from './data-plan';
 
-export const LABS: Record<string, ComponentType> = {};
+export const LABS: Record<string, ComponentType> = { 'data-plan': DataPlan };

@@ -832,6 +832,9 @@ html.a-lock .a-finish { height: 100dvh; min-height: 0; overflow: hidden; }
 .k-chip { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--ink-2); border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px; }
 .k-chip.ok { color: var(--ink); border-color: var(--sun); }
 .k-locked { opacity: .55; }
+.lab-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; font-size: 16px; } .lab-row input { grid-column: 1 / -1; min-height: 34px; }
+.lab-check { display: flex; align-items: center; gap: 10px; min-height: 44px; } .lab-check input { width: 24px; height: 24px; flex: none; accent-color: var(--rec); }
+.lab-bar { height: 22px; border-radius: 999px; background: var(--surface-2); overflow: hidden; } .lab-bar span { display: block; height: 100%; background: var(--good); transition: width .15s; } .lab-bar .over { background: var(--bad); }
 .k-btn { min-height: 46px; border-radius: 999px; border: 1.5px solid var(--ink); color: var(--ink); font-weight: 700; font-size: 16px; }
 .folds { display: grid; gap: 10px; }
 .fold { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; }
