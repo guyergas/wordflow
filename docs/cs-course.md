@@ -55,7 +55,7 @@ The labs: `stack-queue` (push and pop on a stack and a queue side by side, see w
 
 ## Enrichment
 
-How the phone and the computer work: 17 lessons in 4 units, for anyone in the course. All units are open from the first day; inside a unit, each lesson opens after the one before it passes. Enrichment never blocks the main path, is never its next lesson, and is counted apart. Its key questions join the daily review.
+How the phone and the computer work: 18 lessons in 4 units, for anyone in the course. All units are open from the first day; inside a unit, each lesson opens after the one before it passes. Enrichment never blocks the main path, is never its next lesson, and is counted apart. Its key questions join the daily review.
 
 Writing one: take the first `D(...)` in `src/knowledge/cs-extra.ts` and follow the rules above, with these differences:
 
