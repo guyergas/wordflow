@@ -31,7 +31,8 @@ if (thin.length) {
   console.log(JSON.stringify({ kind: 'lengthen', ...t, title: l.title, level: l.level, idea: l.idea, keys: l.keys, left: thin.length, counts }, null, 1));
   process.exit(0);
 }
-const short = LESSONS.filter((l) => !DEEP[l.id] && !NEW_LESSONS.includes(l) && !l.only && mine(l.id));
+// Computer science lessons live in cs.ts and cs-extra.ts and are written by their own daily run (docs/cs-course.md).
+const short = LESSONS.filter((l) => ORDER.includes(l.course) && !DEEP[l.id] && !NEW_LESSONS.includes(l) && !l.only && mine(l.id));
 if (short.length) {
   if (SKIP >= short.length) { console.log(JSON.stringify({ done: true, reason: 'skip is past the queue' })); process.exit(0); }
   const l = [...short].sort(byOrder)[SKIP], c = l.course;
