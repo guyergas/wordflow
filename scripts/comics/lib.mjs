@@ -38,11 +38,12 @@ export function hand(x, y, rot, skin, kind = 'open') {
   let s = '';
   if (kind === 'open') s = [-15, -5, 5, 15].map((fx, i) => f(fx, -14, 30 - Math.abs(i - 1.5) * 5)).join('') + f(20, -2, 22, 40);
   if (kind === 'point') s = f(-4, -14, 34) + f(20, 4, 18, 50);
+  if (kind === 'two') s = f(-10, -14, 34, -8) + f(6, -14, 34, 8) + f(20, 4, 18, 50);
   if (kind === 'thumb') s = f(-14, -6, 26, -10);
   if (kind === 'hold') s = f(18, 4, 18, 60);
   s += `<rect x="-21" y="-24" width="42" height="36" rx="14" fill="${skin}" stroke="${C.ink}" stroke-width="4"/>`;
   if (kind === 'open') s += `<path d="M-14 -22 h28" stroke="${skin}" stroke-width="6"/>`;
-  if (kind === 'fist' || kind === 'thumb' || kind === 'point' || kind === 'hold') s += `<path d="M-12 -14 h22 M-12 -4 h22" stroke="${C.ink}" stroke-width="2.5" opacity=".5"/>`;
+  if (kind !== 'open') s += `<path d="M-12 -14 h22 M-12 -4 h22" stroke="${C.ink}" stroke-width="2.5" opacity=".5"/>`;
   return `<g transform="translate(${x} ${y}) rotate(${rot})">${s}</g>`;
 }
 
@@ -51,6 +52,8 @@ const ARMS = {
   down: ['M74 100 Q94 170 86 232', [86, 246], 180, 'open'],
   hip: ['M74 100 Q124 160 82 212', [76, 214], 210, 'fist'],
   raise: ['M72 100 Q118 60 104 -10', [104, -18], 8, 'open'],
+  two: ['M72 100 Q118 60 104 -10', [104, -18], 8, 'two'],
+  one: ['M72 100 Q118 60 104 -10', [104, -18], 8, 'point'],
   up: ['M72 100 Q122 60 114 -6', [114, -12], 14, 'open'],
   point: ['M74 100 Q130 124 180 112', [188, 112], 90, 'point'],
   forward: ['M74 100 Q124 150 170 150', [180, 148], 90, 'open'],
@@ -400,13 +403,14 @@ export const bg = {
 };
 
 // ---------------- Page assembly ----------------
-const G = 18, W = 1080, H = 1620;
+const G = 18, W = 1080, H = 1620, PAGE_H = 1620;
 export const LAYOUTS = {
   'wide-two': [{ box: [0, 0, W, 560] }, { poly: [[0, 578], [591, 578], [461, H], [0, H]] }, { poly: [[609, 578], [W, 578], [W, H], [479, H]] }],
   stack: [{ box: [0, 0, W, 520] }, { box: [0, 538, W, 524] }, { box: [0, 1080, W, 540] }],
   'tall-punch': [{ box: [0, 0, 531, 800] }, { box: [0, 818, 531, 802] }, { box: [549, 0, 531, H] }],
   slant: [{ poly: [[0, 0], [W, 0], [W, 470], [0, 560]] }, { poly: [[0, 578], [W, 488], [W, 1010], [0, 1100]] }, { poly: [[0, 1118], [W, 1028], [W, H], [0, H]] }],
   full: [{ box: [0, 0, W, H] }],
+  four: [{ box: [0, 0, W, 560] }, { poly: [[0, 578], [591, 578], [461, H], [0, H]] }, { poly: [[609, 578], [W, 578], [W, H], [479, H]] }, { box: [0, 1638, W, 520] }],
 };
 const bbox = (p) => p.box ?? (() => { const xs = p.poly.map((q) => q[0]), ys = p.poly.map((q) => q[1]); const x = Math.min(...xs), y = Math.min(...ys); return [x, y, Math.max(...xs) - x, Math.max(...ys) - y]; })();
 const shape = (p) => (p.box ? `<rect x="${p.box[0]}" y="${p.box[1]}" width="${p.box[2]}" height="${p.box[3]}"/>` : `<polygon points="${p.poly.map((q) => q.join(',')).join(' ')}"/>`);
@@ -419,6 +423,7 @@ export const panelPolys = (layout) => LAYOUTS[layout].map((p) => p.poly ?? [[p.b
  */
 export function page({ layout = 'wide-two', panels, over = '', text = '' }) {
   const L = LAYOUTS[layout];
+  const H = layout === 'four' ? 2158 : PAGE_H;
   const defs = `<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.sky1}"/><stop offset="1" stop-color="${C.sky2}"/></linearGradient>
   <linearGradient id="day" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.day1}"/><stop offset="1" stop-color="${C.day2}"/></linearGradient>
   <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6A4C93"/><stop offset=".55" stop-color="${C.dusk1}"/><stop offset="1" stop-color="${C.dusk2}"/></linearGradient>${DEFS}
@@ -428,3 +433,22 @@ export function page({ layout = 'wide-two', panels, over = '', text = '' }) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="direction:ltr"><defs>${defs}</defs><rect width="${W}" height="${H}" fill="${C.page}"/><g id="art">${body}${borders}${over}</g><g id="text">${text}</g></svg>`;
 }
 export const PAGE = { W, H, G };
+
+// ---------------- Text layer (previews; the app draws its own from the same data) ----------------
+const heFont = `font-family="Heebo, Rubik, 'DejaVu Sans', Arial, sans-serif"`;
+const trFont = `font-family="'DejaVu Sans', Arial, sans-serif"`;
+/** Marks the part of a transliteration that changes between the sentences of a page. */
+export const R = (t) => `<tspan font-weight="700" fill="${C.red}">${t}</tspan>`;
+/** A speech bubble in page coordinates: Hebrew lines large, transliteration lines under them, a speaker mark, a tail to (tx, ty). */
+export function bubble(x, y, w, tx, ty, he, tl, hs = 40, ts = 28) {
+  const h = 30 + he.length * (hs + 8) + tl.length * (ts + 8) + 14, cx = x + w / 2 + 34;
+  let t = '', yy = y + 26 + hs;
+  for (const l of he) { t += `<text x="${cx}" y="${yy}" text-anchor="middle" direction="rtl" ${heFont} font-size="${hs}" font-weight="800" fill="${C.ink}">${l}</text>`; yy += hs + 8; }
+  yy += ts - hs + 4;
+  for (const l of tl) { t += `<text x="${cx}" y="${yy}" text-anchor="middle" ${trFont} font-size="${ts}" fill="#444">${l}</text>`; yy += ts + 8; }
+  const up = ty < y;
+  const by = up ? y + 3 : y + h - 3;
+  return `<path d="M${x + 22} ${y} h${w - 44} a22 22 0 0 1 22 22 v${h - 44} a22 22 0 0 1 -22 22 h${-(w - 44)} a22 22 0 0 1 -22 -22 v${-(h - 44)} a22 22 0 0 1 22 -22z" fill="#fff" stroke="${C.ink}" stroke-width="5"/>
+  <path d="M${tx - 26} ${by} L${tx} ${ty} L${tx + 26} ${by}" fill="#fff" stroke="${C.ink}" stroke-width="5" stroke-linejoin="round"/><path d="M${tx - 23} ${up ? by + 2 : by - 2} h46" stroke="#fff" stroke-width="7"/>
+  <g transform="translate(${x + 48} ${y + h / 2})"><circle r="28" fill="${C.teal}"/><path d="M-14 -6 h8 l11 -10 v32 l-11 -10 h-8z" fill="#fff"/><path d="M11 -8 q7 8 0 16" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></g>${t}`;
+}
