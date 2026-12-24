@@ -901,3 +901,8 @@ html, body { touch-action: pan-x pan-y; }
 .cm-opts { display: flex; flex-direction: column; gap: 10px; }
 .cm-opt { display: flex; align-items: center; gap: 10px; }
 .cm-opt .ans { flex: 1; text-align: start; }
+.cm-list { display: flex; flex-direction: column; gap: 8px; }
+.cm-row { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; }
+.cm-row span { flex: 1; display: grid; }
+.cm-row small { color: var(--ink-2); font-size: 13px; }
+.cm-row .ans { flex: none; min-height: 44px; padding: 0 14px; }
