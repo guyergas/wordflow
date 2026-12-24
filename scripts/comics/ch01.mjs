@@ -66,7 +66,7 @@ export const PAGES = {
     lines: [
       { he: 'בלי צ׳ילי, בבקשה.', tr: 'mâi sài phrík khráp', th: 'ไม่ใส่พริกครับ', words: [['mâi', 'לא'], ['sài', 'לשים'], ['phrík', 'צ׳ילי', 1], ['khráp', 'סיומת נימוס']] },
       { he: 'בלי ירקות.', tr: 'mâi sài phàk khráp', th: 'ไม่ใส่ผักครับ', words: [['mâi', 'לא'], ['sài', 'לשים'], ['phàk', 'ירקות', 1], ['khráp', 'סיומת נימוס']] },
-      { he: 'בלי קרח.', tr: 'mâi sài náam-khǎeng khráp', th: 'ไม่ใส่น้ำแข็งครับ', words: [['mâi', 'לא'], ['sài', 'לשים'], ['náam-khǎeng', 'קרח', 1], ['khráp', 'סיומת נימוס']] },
+      { he: 'בלי סוכר.', tr: 'mâi sài nám-taan khráp', th: 'ไม่ใส่น้ำตาลครับ', words: [['mâi', 'לא'], ['sài', 'לשים'], ['nám-taan', 'סוכר', 1], ['khráp', 'סיומת נימוס']] },
       { he: 'וגם ביצה, בבקשה.', tr: 'sài khài dûay khráp', th: 'ใส่ไข่ด้วยครับ', words: [['sài', 'לשים'], ['khài', 'ביצה', 1], ['dûay', 'גם'], ['khráp', 'סיומת נימוס']] },
     ],
     panels: [
@@ -85,12 +85,12 @@ export const PAGES = {
         + P.counter(-10, 850, w + 20, 300) + P.bowl(120, 846, 1.5)
         + g(at(390, 800, 0.8, true), person('ben', { r: 'stop', l: 'down', legs: 'none', face: { mouth: 'wavy', brows: 'worried', look: [5, 0] } }))
         + g(at(250, 834, 0.6), tokki({ look: 3 })),
-      // 3: no ice
+      // 3: no sugar
       (w, h) => stallWall(w, h, '#5A4A78') + P.lantern(540, 330, 22)
         + g(at(330, 560, 1.2), person('ben', { r: 'stop', l: ['M-74 100 Q-150 200 -120 300', [-118, 312], 180, 'open'], legs: 'none', face: { mouth: 'smile', look: [-4, 2] } }))
         + P.counter(-10, 900, w + 20, 280)
         + P.glass(190, 760, 1.4, '#C9905A', 110)
-        + `<g transform="translate(470 850)"><path d="M-60 0 h120 l-10 60 h-100z" fill="${C.steel}" ${ol(4.5)}/>${[[-30, -16, -10], [0, -24, 8], [30, -14, 16]].map(([x, y, r]) => `<rect x="${x - 18}" y="${y - 18}" width="36" height="36" rx="6" fill="#D6F0FA" ${ol(3.5)} transform="rotate(${r} ${x} ${y})"/>`).join('')}</g>`
+        + P.jar(470, 890, 1.5, '#FFFFFF') + `<g transform="translate(400 800) rotate(-30)"><path d="M0 0 h90" ${ol(8, C.steelS)}/><ellipse cx="-16" cy="0" rx="24" ry="14" fill="${C.steel}" ${ol(4)}/><path d="M-34 -2 q18 -22 36 0z" fill="#fff" ${ol(3)}/></g>`
         + g(at(330, 884, 0.55), tokki({ look: 3 })),
       // 4: and an egg too
       (w, h) => stallWall(w, h, '#4B3F6E') + P.lantern(70, 150, 20) + P.lantern(1010, 150, 20)
@@ -103,7 +103,7 @@ export const PAGES = {
     ],
     text: () => `<g>${bubble(300, 14, 520, 330, 176, ['בלי צ׳ילי, בבקשה.'], [`mâi sài ${R('phrík')} khráp`], 42, 29)}</g>
       <g>${bubble(22, 600, 480, 400, 1290, ['בלי ירקות.'], [`mâi sài ${R('phàk')} khráp`], 42, 29)}</g>
-      <g>${bubble(624, 600, 436, 830, 1000, ['בלי קרח.'], [`mâi sài ${R('náam-khǎeng')}`, 'khráp'], 40, 27)}</g>
+      <g>${bubble(624, 600, 436, 830, 1000, ['בלי סוכר.'], [`mâi sài ${R('nám-taan')}`, 'khráp'], 40, 27)}</g>
       <g>${bubble(40, 1652, 480, 260, 1836, ['וגם ביצה, בבקשה.'], [`sài ${R('khài')} dûay khráp`], 40, 28)}</g>`,
   },
   4: {
