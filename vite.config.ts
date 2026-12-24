@@ -37,6 +37,8 @@ export default defineConfig(({ mode }) => {
               runtimeCaching: [
                 { urlPattern: /\/assets\/[^/]+\.mp3$/, handler: 'CacheFirst', options: { cacheName: 'piano-samples', expiration: { maxEntries: 60 } } },
                 { urlPattern: /\/audio\/th\/[^/]+\.mp3$/, handler: 'CacheFirst', options: { cacheName: 'thai-audio' } },
+                // Comic pages load when a chapter is opened and then stay on the device.
+                { urlPattern: /\/comics\/th\/[^/]+\.webp$/, handler: 'CacheFirst', options: { cacheName: 'thai-comics' } },
                 { urlPattern: /\/audio\/he\/[^/]+\.mp3$/, handler: 'CacheFirst', options: { cacheName: 'hebrew-audio' } },
                 { urlPattern: /\/audio\/songs\/[^/]+\.mp3$/, handler: 'CacheFirst', options: { cacheName: 'hebrew-audio' } },
                 { urlPattern: /\/audio\/en\/[^/]+\.mp3$/, handler: 'CacheFirst', options: { cacheName: 'hebrew-audio' } },

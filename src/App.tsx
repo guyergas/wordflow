@@ -11,6 +11,7 @@ import {
   easeConfusion, setHook, usedToday,
 } from './engine';
 import { THAI_HOOKS } from './thaiHooks';
+import { comicCardText, ComicSession } from './thaiComicsUi';
 import { nearNumbers, nearSayings, NUMBER_LEVELS, NUMBER_RULES, pickNumber, thaiNumber } from './thaiNumbers';
 import { withPhrases, metricOf, readyCount, recordSentence, Sentence, SENTENCES, sentenceKind, sentencePlan, sentencesKnown, tokens, TOPICS, unknownWords } from './sentences';
 import { COURSE_ID, COURSES, HAS_SPELLING, IS_THAI, USER_NAME, x } from './course';
@@ -97,13 +98,14 @@ export function App() {
   const [inSession, setInSession] = useState(false);
   const [inSentences, setInSentences] = useState(false);
   const [inNumbers, setInNumbers] = useState(false);
+  const [inComics, setInComics] = useState(false);
   const [settings, setSettings] = useState(false);
   const [wordSheet, setWordSheet] = useState<string | null>(null);
   const update: Update = useCallback((fn) => setSt((s) => { const n = fn(s); save(n); return n; }), []);
   const today = dayNumber();
 
   useEffect(() => { void askPersistence(); const t = setTimeout(() => void saveThaiRecordings(), 1500); return () => clearTimeout(t); }, []);
-  useStudyTimer(inSession || inSentences || inNumbers, update);
+  useStudyTimer(inSession || inSentences || inNumbers || inComics, update);
 
   const startSession = (opts: StartOpts = {}) => {
     update((raw) => {
@@ -118,12 +120,13 @@ export function App() {
   if (!st.onboarded) return <Onboarding st={st} update={update} />;
   if (inSession && st.plan) return <Session st={st} update={update} onExit={() => { update(restorePaused); setInSession(false); setTab('home'); }} onMore={() => startSession(st.plan?.spelling ? { extra: true, spell: true } : { extra: true })} onMoreNew={() => startSession({ bonus: true })} />;
   if (inNumbers) return <NumbersSession st={st} update={update} onExit={() => setInNumbers(false)} />;
+  if (inComics) return <ComicSession st={st} update={update} today={today} onExit={() => setInComics(false)} />;
   if (inSentences) return <SentenceSession st={st} update={update} today={today} onExit={() => setInSentences(false)} />;
 
   return (
     <div className="app">
       <main className="page">
-        {tab === 'home' && <Home st={st} today={today} onStart={startSession} onSentences={() => setInSentences(true)} onNumbers={() => setInNumbers(true)} onSettings={() => setSettings(true)} onReadTime={(sec) => update((s) => addStudyTime(s, dayNumber(), sec))} />}
+        {tab === 'home' && <Home st={st} today={today} onStart={startSession} onSentences={() => setInSentences(true)} onNumbers={() => setInNumbers(true)} onComics={() => setInComics(true)} onSettings={() => setSettings(true)} onReadTime={(sec) => update((s) => addStudyTime(s, dayNumber(), sec))} />}
         {tab === 'progress' && <Views views={[
           ['progress', 'התקדמות', () => <Progress st={st} today={today} onWord={setWordSheet} />],
           ['path', 'המסע', () => <PathScreen st={st} onWord={setWordSheet} />],
@@ -228,7 +231,7 @@ function Onboarding({ st, update }: { st: State; update: Update }) {
 }
 
 // ---------- Home ----------
-function Home({ st, today, onStart, onSentences, onNumbers, onSettings, onReadTime }: { st: State; today: number; onStart: (o?: StartOpts) => void; onSentences: () => void; onNumbers: () => void; onSettings: () => void; onReadTime: (sec: number) => void }) {
+function Home({ st, today, onStart, onSentences, onNumbers, onComics, onSettings, onReadTime }: { st: State; today: number; onStart: (o?: StartOpts) => void; onSentences: () => void; onNumbers: () => void; onComics: () => void; onSettings: () => void; onReadTime: (sec: number) => void }) {
   const plan = st.plan && st.plan.day === today && !st.plan.extra ? st.plan : null;
   const log = dayLog(st, today);
   const done = log.done;
@@ -307,6 +310,13 @@ function Home({ st, today, onStart, onSentences, onNumbers, onSettings, onReadTi
       {IS_THAI && (
         <button type="button" className="sent-card" onClick={onNumbers}>
           <span className="sent-txt"><b>אימון מספרים</b><small>{`בונים מספרים: ${NUMBER_LEVELS[st.nums?.lvl ?? 0]}`}</small></span>
+          <span className="sent-go" aria-hidden="true">←</span>
+        </button>
+      )}
+
+      {IS_THAI && (
+        <button type="button" className="sent-card" onClick={onComics}>
+          <span className="sent-txt"><b>קומיקס</b><small>{comicCardText(st)}</small></span>
           <span className="sent-go" aria-hidden="true">←</span>
         </button>
       )}

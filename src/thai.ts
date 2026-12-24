@@ -1,6 +1,8 @@
 // The Thai word bank. Line format: hebrew|thai|transliteration. The Thai text drives the audio and is not shown.
 // Transliteration: a mark on the first vowel of a syllable shows its tone, à low, â falling, á high, ǎ rising, no mark mid.
 // A doubled vowel is long. ae = แ, aw = อ, oe = เอิ, ue = อื. Speech is written for a male speaker (ผม, ครับ).
+import { COMIC_LINES } from './thaiComics';
+
 export const THAI_LEVELS = [
   { name: 'פותחים שיחה', cefr: '', blurb: 'ברכות, היכרות ופרידה' },
   { name: 'מבקשים ועונים', cefr: '', blurb: 'בקשות ותשובות יומיומיות' },
@@ -627,4 +629,4 @@ export const THAI_SENTENCES: ThaiSentence[] = [...fromPatterns, ...fromBank].map
 }));
 
 /** Everything that needs a recording. */
-export const THAI_AUDIO: { th: string; en: string }[] = [...new Map([...THAI_WORDS, ...THAI_SENTENCES].map((e) => [e.th, { th: e.th, en: e.en }])).values()];
+export const THAI_AUDIO: { th: string; en: string }[] = [...new Map([...THAI_WORDS, ...THAI_SENTENCES, ...COMIC_LINES.map((l) => ({ th: l.th, en: l.tr }))].map((e) => [e.th, { th: e.th, en: e.en }])).values()];

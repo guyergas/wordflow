@@ -4,6 +4,7 @@
 //   r = recognition (does she know what it means)  - primary, gates new words
 //   s = spelling (can she write it)                - secondary, never blocks anything
 import { pickNumber } from './thaiNumbers';
+import type { ComicState } from './thaiComics';
 import { HAS_SPELLING, IS_THAI, x } from './course';
 import { PROD_WORDS } from './prodWords';
 import { LEVELS, WORD, WORDS, Word } from './words';
@@ -28,6 +29,8 @@ export interface State {
   hooks?: Record<string, string>;
   /** Thai numbers drill: the level reached. */
   nums?: { lvl: number };
+  /** Thai comic chapters: which were read, and how each sentence went in practice. */
+  comics?: ComicState;
   settings: { sound: boolean; autoSpeak: boolean; voice: string; rate: number; weeklyGoal: number };
 }
 

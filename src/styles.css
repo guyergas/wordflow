@@ -873,3 +873,30 @@ html, body { touch-action: pan-x pan-y; }
 /* Code in knowledge lessons (the computer science course): always left to right. */
 .k-code { text-align: start; justify-self: stretch; margin: 0; padding: 12px 14px; border-radius: 12px; background: #1e2433; color: #e8ecf4; font: 15px/1.6 ui-monospace, Menlo, Consolas, monospace; overflow-x: auto; white-space: pre; }
 .k-inline { unicode-bidi: isolate; padding: 0 .3em; border-radius: 6px; background: var(--line); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .92em; }
+
+/* Thai comics */
+.cm-title { font-size: 22px; margin: 6px 0 0; }
+.cm-hint { font-size: 14px; color: var(--ink-2); margin: 0; }
+.cm-art { position: relative; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); }
+.cm-art img { display: block; width: 100%; height: auto; }
+.cm-art button { position: absolute; border-radius: 8px; }
+.cm-art button.on { box-shadow: inset 0 0 0 5px var(--sun); }
+.cm-dock { position: sticky; bottom: 0; display: flex; flex-direction: column; gap: 10px; padding: 10px 0 calc(env(safe-area-inset-bottom, 0px) + 10px); background: var(--bg); }
+.cm-note { font-size: 15px; color: var(--ink-2); margin: 0; }
+.cm-nav { display: flex; gap: 10px; }
+.cm-nav .ans { flex: none; padding: 0 18px; }
+.cm-line { display: flex; align-items: center; gap: 12px; text-align: start; color: var(--ink); }
+.cm-line b { display: block; font-size: 20px; }
+.cm-line small { font-weight: 400; font-size: 14px; color: var(--ink-2); }
+.cm-play { flex: none; width: 48px; height: 48px; border-radius: 50%; background: var(--ink); color: var(--bg); font-size: 17px; display: grid; place-items: center; }
+.cm-words { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.cm-words span { display: grid; text-align: center; direction: rtl; font-size: 14px; line-height: 1.3; padding: 4px 8px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--surface); }
+.cm-words i { font: 700 18px var(--font-en); font-style: normal; white-space: nowrap; }
+.cm-words .key { border-color: var(--bad); }
+.cm-words .key i { color: var(--bad); }
+.cm-crop { position: relative; overflow: hidden; border-radius: 14px; width: 100%; box-shadow: var(--shadow); }
+.cm-crop.tall { width: 56%; margin: 0 auto; }
+.cm-crop img { position: absolute; max-width: none; height: auto; }
+.cm-opts { display: flex; flex-direction: column; gap: 10px; }
+.cm-opt { display: flex; align-items: center; gap: 10px; }
+.cm-opt .ans { flex: 1; text-align: start; }
