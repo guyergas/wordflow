@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COMIC_CHAPTERS, COMIC_LINES, comicImage, comicKnown, comicOptions, comicQuiz, freshComics, markComic, PANEL_SHAPES, PANELS } from './thaiComics';
+import { COMIC_CHAPTERS, COMIC_LINES, comicImage, comicKnown, comicOptions, comicQuiz, freshComics, linesOf, markComic, nextChapter, PANEL_SHAPES, PANELS, readChapters } from './thaiComics';
 import { THAI_AUDIO } from './thai';
 
 describe('Thai comics', () => {
@@ -32,13 +32,19 @@ describe('Thai comics', () => {
     for (const c of COMIC_CHAPTERS) c.pages.forEach((_, i) => { expect(existsSync(`public/${comicImage(c.id, i)}`)).toBe(true); expect(existsSync(`public/${comicImage(c.id, i, true)}`)).toBe(true); });
   });
   it('asks first what was missed, and offers three different sentences', () => {
-    const ch = COMIC_CHAPTERS[0];
+    const lines = linesOf([COMIC_CHAPTERS[0]]);
     let cs = freshComics();
-    for (const l of ch.pages.flatMap((p) => p.lines)) cs = markComic(cs, l.id, l.id !== 'ch01.3.1', 5);
-    expect(comicKnown(cs, ch)).toBe(15);
-    expect(comicQuiz(cs, ch, 4).some((l) => l.id === 'ch01.3.1')).toBe(true);
-    const opts = comicOptions(ch.pages[0].lines[0], ch);
+    for (const l of lines) cs = markComic(cs, l.id, l.id !== 'ch01.3.1', 5);
+    expect(comicKnown(cs, lines)).toBe(15);
+    expect(comicQuiz(cs, lines, 4).some((l) => l.id === 'ch01.3.1')).toBe(true);
+    const opts = comicOptions(lines[0], lines);
     expect(new Set(opts.map((o) => o.id)).size).toBe(3);
     expect(opts.some((o) => o.id === 'ch01.1.1')).toBe(true);
+  });
+  it('opens the chapters in order', () => {
+    expect(nextChapter(freshComics())?.id).toBe('ch01');
+    const cs = { ...freshComics(), read: { ch01: 3 } };
+    expect(readChapters(cs).map((c) => c.id)).toEqual(['ch01']);
+    expect(nextChapter(cs)?.id).toBe('ch02');
   });
 });

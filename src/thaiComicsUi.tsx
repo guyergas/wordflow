@@ -3,17 +3,16 @@ import { useMemo, useState } from 'react';
 import { State } from './engine';
 import { pushProgress } from './progressSync';
 import { sfx, speakThaiText } from './platform';
-import { COMIC_CHAPTERS, ComicChapter, ComicLine, comicImage, comicKnown, comicOptions, comicQuiz, freshComics, markComic, PAGE_SIZE, PANEL_SHAPES, PANELS } from './thaiComics';
+import { COMIC_CHAPTERS, ComicChapter, ComicLine, comicImage, comicKnown, comicOptions, comicQuiz, freshComics, linesOf, markComic, nextChapter, PAGE_SIZE, PANEL_SHAPES, PANELS, readChapters } from './thaiComics';
 
 type Update = (fn: (s: State) => State) => void;
 const pct = (n: number, of: number) => `${(n / of) * 100}%`;
 const comics = (st: State) => st.comics ?? freshComics();
-/** The chapter in work: the first one not read yet, or the last one. */
-const currentChapter = (st: State): ComicChapter => COMIC_CHAPTERS.find((c) => comics(st).read[c.id] === undefined) ?? COMIC_CHAPTERS[COMIC_CHAPTERS.length - 1];
-
 export function comicCardText(st: State): string {
-  const ch = currentChapter(st), n = COMIC_CHAPTERS.indexOf(ch) + 1, all = ch.pages.length * PANELS.length;
-  return comics(st).read[ch.id] === undefined ? `פרק ${n}: ${ch.title} · ${all} משפטים בציורים` : `פרק ${n}: ${ch.title} · ${comicKnown(comics(st), ch)}/${all} משפטים`;
+  const cs = comics(st), read = readChapters(cs), next = nextChapter(cs);
+  if (!read.length) return `${COMIC_CHAPTERS.length} פרקים מצוירים. כל ציור מלמד משפט שלם`;
+  const lines = linesOf(read);
+  return `${read.length}/${COMIC_CHAPTERS.length} פרקים · ${comicKnown(cs, lines)}/${lines.length} משפטים${next ? ` · הבא: ${next.title}` : ''}`;
 }
 
 function Breakdown({ line }: { line: ComicLine }) {
@@ -84,13 +83,13 @@ function Panel({ line }: { line: ComicLine }) {
   );
 }
 
-function Quiz({ st, ch, today, update, onDone, onExit }: { st: State; ch: ComicChapter; today: number; update: Update; onDone: (ok: number, all: number) => void; onExit: () => void }) {
-  const queue = useMemo(() => comicQuiz(comics(st), ch), [ch.id]);
+function Quiz({ st, lines, today, update, onDone, onExit }: { st: State; lines: ComicLine[]; today: number; update: Update; onDone: (ok: number, all: number) => void; onExit: () => void }) {
+  const queue = useMemo(() => comicQuiz(comics(st), lines), []);
   const [at, setAt] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
   const [score, setScore] = useState(0);
   const line = queue[at];
-  const opts = useMemo(() => comicOptions(line, ch), [line.id]);
+  const opts = useMemo(() => comicOptions(line, lines), [line.id]);
   const pick = (o: ComicLine) => {
     if (picked) return;
     const ok = o.id === line.id;
@@ -106,7 +105,7 @@ function Quiz({ st, ch, today, update, onDone, onExit }: { st: State; ch: ComicC
       <Top at={at} of={queue.length} label={`${at + 1} מתוך ${queue.length}`} onExit={onExit} />
       <p className="prompt">{line.heard ? 'מה עונים לך כאן?' : 'מה אומרים כאן?'}</p>
       <Panel line={line} />
-      {!picked && <p className="cm-hint">▶ משמיע את המשפט. לחיצה על המשפט עצמו בוחרת בו.</p>}
+      {!picked && <p className="cm-hint">הכפתור העגול משמיע את המשפט. לחיצה על המשפט עצמו בוחרת בו.</p>}
       <div className="cm-opts" dir="ltr">
         {opts.map((o) => (
           <div key={o.id} className="cm-opt">
@@ -121,22 +120,32 @@ function Quiz({ st, ch, today, update, onDone, onExit }: { st: State; ch: ComicC
 }
 
 export function ComicSession({ st, update, today, onExit }: { st: State; update: Update; today: number; onExit: () => void }) {
-  const ch = useMemo(() => currentChapter(st), []);
-  const wasRead = comics(st).read[ch.id] !== undefined;
-  const [mode, setMode] = useState<'menu' | 'read' | 'quiz' | 'read-done' | 'quiz-done'>(wasRead ? 'menu' : 'read');
+  const cs = comics(st);
+  const [mode, setMode] = useState<'menu' | 'read' | 'quiz' | 'quiz-done'>(readChapters(cs).length ? 'menu' : 'read');
+  const [ch, setCh] = useState<ComicChapter>(() => nextChapter(cs) ?? COMIC_CHAPTERS[0]);
+  const [pool, setPool] = useState<ComicLine[]>([]);
   const [result, setResult] = useState({ ok: 0, all: 0 });
-  const all = ch.pages.length * PANELS.length;
-  if (mode === 'read') return <Read ch={ch} onExit={onExit} onDone={() => { update((s) => ({ ...s, comics: { ...comics(s), read: { ...comics(s).read, [ch.id]: comics(s).read[ch.id] ?? today } } })); pushProgress(); setMode('read-done'); }} />;
-  if (mode === 'quiz') return <Quiz st={st} ch={ch} today={today} update={update} onExit={onExit} onDone={(ok, n) => { setResult({ ok, all: n }); pushProgress(); setMode('quiz-done'); }} />;
+  const read = readChapters(cs), next = nextChapter(cs), known = linesOf(read);
+  const open = (c: ComicChapter) => { setCh(c); setMode('read'); window.scrollTo(0, 0); };
+  const quiz = (lines: ComicLine[]) => { setPool(lines); setMode('quiz'); window.scrollTo(0, 0); };
+  if (mode === 'read') return <Read key={ch.id} ch={ch} onExit={() => (read.length ? setMode('menu') : onExit())} onDone={() => { update((s) => ({ ...s, comics: { ...comics(s), read: { ...comics(s).read, [ch.id]: comics(s).read[ch.id] ?? today } } })); pushProgress(); setMode('menu'); window.scrollTo(0, 0); }} />;
+  if (mode === 'quiz') return <Quiz st={st} lines={pool} today={today} update={update} onExit={() => setMode('menu')} onDone={(ok, n) => { setResult({ ok, all: n }); pushProgress(); setMode('quiz-done'); }} />;
   return (
-    <div className="session finish">
-      <span className="stage">קומיקס · {ch.title}</span>
-      <h1>{mode === 'read-done' ? 'קראת את כל הפרק' : mode === 'quiz-done' ? `${result.ok} מתוך ${result.all}` : 'מה עושים היום?'}</h1>
-      <p className="cm-hint">{mode === 'read-done' ? `${all} משפטים. מחר כדאי לחזור אליהם בתרגול: רואים ציור בלי טקסט ובוחרים את המשפט.` : `${comicKnown(comics(st), ch)} מתוך ${all} משפטים כבר יושבים.`}</p>
-      <div className="grow" />
-      <button type="button" className="cta" onClick={() => setMode('quiz')}>{mode === 'quiz-done' ? 'עוד סיבוב תרגול' : 'תרגול: מה אומרים כאן?'}</button>
-      <button type="button" className="ans quiet" onClick={() => setMode('read')}>לקרוא שוב את הפרק</button>
-      <button type="button" className="ans quiet" onClick={onExit}>סיום</button>
+    <div className="session cm">
+      <Top at={read.length} of={COMIC_CHAPTERS.length} label={`${read.length}/${COMIC_CHAPTERS.length} פרקים`} onExit={onExit} />
+      <h2 className="cm-title">{mode === 'quiz-done' ? `${result.ok} מתוך ${result.all} נכונים` : 'קומיקס'}</h2>
+      <p className="cm-hint">{comicKnown(cs, known)} מתוך {known.length} משפטים כבר יושבים.</p>
+      {known.length > 0 && <button type="button" className="cta" onClick={() => quiz(known)}>{mode === 'quiz-done' ? 'עוד סיבוב תרגול' : 'תרגול מכל מה שקראת'}</button>}
+      {next && <button type="button" className={known.length ? 'ans' : 'cta'} onClick={() => open(next)}>פרק חדש: {next.title}</button>}
+      <div className="cm-list">
+        {read.map((c) => { const lines = linesOf([c]); return (
+          <div key={c.id} className="cm-row">
+            <span><b>{COMIC_CHAPTERS.indexOf(c) + 1}. {c.title}</b><small>{comicKnown(cs, lines)}/{lines.length} משפטים</small></span>
+            <button type="button" className="ans quiet" onClick={() => open(c)}>קריאה</button>
+            <button type="button" className="ans quiet" onClick={() => quiz(lines)}>תרגול</button>
+          </div>
+        ); })}
+      </div>
     </div>
   );
 }
