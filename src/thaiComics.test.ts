@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COMIC_CHAPTERS, COMIC_LINES, comicImage, comicKnown, comicOptions, comicQuiz, freshComics, markComic, PANELS } from './thaiComics';
+import { COMIC_CHAPTERS, COMIC_LINES, comicImage, comicKnown, comicOptions, comicQuiz, freshComics, markComic, PANEL_SHAPES, PANELS } from './thaiComics';
 import { THAI_AUDIO } from './thai';
 
 describe('Thai comics', () => {
@@ -8,6 +8,7 @@ describe('Thai comics', () => {
       expect(c.pages.length).toBe(4);
       for (const p of c.pages) {
         expect(p.lines.length).toBe(PANELS.length);
+        expect(PANEL_SHAPES.length).toBe(PANELS.length);
         for (const l of p.lines) {
           expect(l.he && l.tr && l.th).toBeTruthy();
           expect(/[\u0E00-\u0E7F]/.test(l.th)).toBe(true);

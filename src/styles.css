@@ -879,8 +879,9 @@ html, body { touch-action: pan-x pan-y; }
 .cm-hint { font-size: 14px; color: var(--ink-2); margin: 0; }
 .cm-art { position: relative; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); }
 .cm-art img { display: block; width: 100%; height: auto; }
-.cm-art button { position: absolute; border-radius: 8px; }
-.cm-art button.on { box-shadow: inset 0 0 0 5px var(--sun); }
+.cm-art button { position: absolute; }
+.cm-mark { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.cm-mark polygon { fill: none; stroke: var(--sun); stroke-width: 16; stroke-linejoin: round; }
 .cm-dock { position: sticky; bottom: 0; display: flex; flex-direction: column; gap: 10px; padding: 10px 0 calc(env(safe-area-inset-bottom, 0px) + 10px); background: var(--bg); }
 .cm-note { font-size: 15px; color: var(--ink-2); margin: 0; }
 .cm-nav { display: flex; gap: 10px; }

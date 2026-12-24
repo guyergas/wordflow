@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { State } from './engine';
 import { pushProgress } from './progressSync';
 import { sfx, speakThaiText } from './platform';
-import { COMIC_CHAPTERS, ComicChapter, ComicLine, comicImage, comicKnown, comicOptions, comicQuiz, freshComics, markComic, PAGE_SIZE, PANELS } from './thaiComics';
+import { COMIC_CHAPTERS, ComicChapter, ComicLine, comicImage, comicKnown, comicOptions, comicQuiz, freshComics, markComic, PAGE_SIZE, PANEL_SHAPES, PANELS } from './thaiComics';
 
 type Update = (fn: (s: State) => State) => void;
 const pct = (n: number, of: number) => `${(n / of) * 100}%`;
@@ -51,10 +51,15 @@ function Read({ ch, onDone, onExit }: { ch: ComicChapter; onDone: () => void; on
       <p className="cm-hint">לחיצה על חלק בציור משמיעה את המשפט ומראה את המילים שלו.</p>
       <div className="cm-art" dir="ltr">
         <img src={comicImage(ch.id, page)} alt={pg.lines.map((l) => l.he).join(' ')} width={PAGE_SIZE.w} height={PAGE_SIZE.h} />
-        {PANELS.map(([x, y, w, h], i) => (
-          <button key={i} type="button" className={sel === i ? 'on' : ''} aria-label={`השמעה: ${pg.lines[i].he}`} onClick={() => tap(i)}
-            style={{ left: pct(x, PAGE_SIZE.w), top: pct(y, PAGE_SIZE.h), width: pct(w, PAGE_SIZE.w), height: pct(h, PAGE_SIZE.h) }} />
-        ))}
+        {PANEL_SHAPES.map((shape, i) => {
+          const xs = shape.map((q) => q[0]), ys = shape.map((q) => q[1]);
+          const x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x, h = Math.max(...ys) - y;
+          return (
+            <button key={i} type="button" aria-label={`השמעה: ${pg.lines[i].he}`} onClick={() => tap(i)}
+              style={{ left: pct(x, PAGE_SIZE.w), top: pct(y, PAGE_SIZE.h), width: pct(w, PAGE_SIZE.w), height: pct(h, PAGE_SIZE.h), clipPath: `polygon(${shape.map(([px, py]) => `${pct(px - x, w)} ${pct(py - y, h)}`).join(', ')})` }} />
+          );
+        })}
+        {sel !== null && <svg className="cm-mark" viewBox={`0 0 ${PAGE_SIZE.w} ${PAGE_SIZE.h}`} aria-hidden="true"><polygon points={PANEL_SHAPES[sel].map((q) => q.join(',')).join(' ')} /></svg>}
       </div>
       <div className="cm-dock">
         {sel !== null ? <Breakdown line={pg.lines[sel]} /> : <p className="cm-note">{pg.note}</p>}

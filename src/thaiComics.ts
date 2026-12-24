@@ -11,6 +11,13 @@ export interface ComicChapter { id: string; title: string; pages: ComicPage[] }
 /** Where each panel sits on a page, as [x, y, width, height] in page units (1080 × 2158), for tapping and for cropping. */
 export const PAGE_SIZE = { w: 1080, h: 2158 };
 export const PANELS: [number, number, number, number][] = [[0, 0, 1080, 560], [0, 578, 526, 1042], [544, 578, 536, 1042], [0, 1638, 1080, 520]];
+/** The true outline of each panel: the two middle ones are cut by a slanted line. For tapping and for the mark around a chosen panel. */
+export const PANEL_SHAPES: [number, number][][] = [
+  [[0, 0], [1080, 0], [1080, 560], [0, 560]],
+  [[0, 578], [591, 578], [461, 1620], [0, 1620]],
+  [[609, 578], [1080, 578], [1080, 1620], [479, 1620]],
+  [[0, 1638], [1080, 1638], [1080, 2158], [0, 2158]],
+];
 
 const RAW: Record<string, { title: string; pages: string[] }> = {
   ch01: {
