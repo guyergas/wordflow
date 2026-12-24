@@ -3,6 +3,7 @@
 // Computer science labs are written one at a time with their lesson (see docs/cs-course.md).
 import type { ComponentType } from 'react';
 import { DataPlan } from './data-plan';
+import { GuessNumber } from './guess-number';
 import { StackQueue } from './stack-queue';
 
-export const LABS: Record<string, ComponentType> = { 'data-plan': DataPlan, 'stack-queue': StackQueue };
+export const LABS: Record<string, ComponentType> = { 'data-plan': DataPlan, 'stack-queue': StackQueue, 'guess-number': GuessNumber };
