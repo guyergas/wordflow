@@ -4,7 +4,8 @@
 import type { ComponentType } from 'react';
 import { DataPlan } from './data-plan';
 import { GuessNumber } from './guess-number';
+import { MergeLab } from './merge';
 import { SortCards } from './sort-cards';
 import { StackQueue } from './stack-queue';
 
-export const LABS: Record<string, ComponentType> = { 'data-plan': DataPlan, 'stack-queue': StackQueue, 'guess-number': GuessNumber, 'sort-cards': SortCards };
+export const LABS: Record<string, ComponentType> = { 'data-plan': DataPlan, 'stack-queue': StackQueue, 'guess-number': GuessNumber, 'sort-cards': SortCards, merge: MergeLab };
