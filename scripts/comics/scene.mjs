@@ -17,6 +17,14 @@ const BG = {
   shop2: (w, h) => `<rect width="${w}" height="${h}" fill="#E3EEF2"/><rect width="${w}" height="30" fill="#3E8E5E" ${ol(4)}/>`,
   road: (w, h) => `<rect width="${w}" height="${h}" fill="url(#day)"/>${P.sun(w * 0.86, 110, 40)}${P.palm(w * 0.08, h * 0.9, 0.9, '#3F8F4E')}${P.palm(w * 0.94, h * 0.9, 0.7, '#2E6B3A')}`,
   road2: (w, h) => `<rect width="${w}" height="${h}" fill="#D9EFD2"/>`,
+  room: (w, h) => `<rect width="${w}" height="${h}" fill="#F1E6CF"/><rect x="${w * 0.7}" y="90" width="150" height="130" fill="#BFE3EE" ${ol(5)}/><path d="M${w * 0.7 + 75} 90 v130 M${w * 0.7} 155 h150" ${ol(4)}/>`,
+  room2: (w, h) => `<rect width="${w}" height="${h}" fill="#EADBBE"/>`,
+  night: (w, h) => `<rect width="${w}" height="${h}" fill="url(#sky)"/>${P.moon(w * 0.85, 120, 34)}${P.lantern(w * 0.12, 150, 20)}`,
+  night2: (w, h) => `<rect width="${w}" height="${h}" fill="#3F3A66"/>${P.lantern(w * 0.82, 330, 22)}`,
+  gym: (w, h) => `<rect width="${w}" height="${h}" fill="#D9CDB8"/><path d="M0 130 h${w} M0 170 h${w}" ${ol(6, C.red)}/><rect width="${w}" height="40" fill="#8E9AA2" ${ol(4)}/>`,
+  gym2: (w, h) => `<rect width="${w}" height="${h}" fill="#CFC2AA"/><rect width="${w}" height="30" fill="#8E9AA2" ${ol(4)}/>`,
+  sea: (w, h) => `<rect width="${w}" height="${h}" fill="url(#day)"/><rect y="${h * 0.4}" width="${w}" height="${h}" fill="${C.sea}"/>${P.wave(0, h * 0.46, w)}${P.wave(30, h * 0.56, w)}${P.sun(w * 0.86, 110, 40)}`,
+  sea2: (w, h) => `<rect width="${w}" height="${h}" fill="#BFE9F0"/><rect y="${h * 0.6}" width="${w}" height="${h}" fill="${C.sea}"/>${P.wave(0, h * 0.63, w)}`,
   burst: (w, h) => burst(w / 2, h / 2),
 };
 const who = (spec) => (Array.isArray(spec) ? spec : [spec, {}]);
